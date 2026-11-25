@@ -22,36 +22,41 @@ logger = logging.getLogger(__name__)
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
-def _slot_guide() -> list[dict]:
+_EXTRACT_SLOT_IDS = (
+    "category",
+    "name",
+    "segment",
+    "valueDriver",
+    "annualValue",
+    "investmentCost",
+    "spendingToDate",
+    "hoursSaved",
+    "sensitive",
+    "decision",
+    "action",
+    "forTool",
+    "forAccess",
+    "threatTypes",
+    "dataExternal",
+    "humanReview",
+    "autonomy",
+)
+
+
+def _slot_guide(only_ids: list[str] | None = None) -> list[dict]:
+    """Compact field guide: ids + allowed values only (no long question text)."""
+    wanted = set(only_ids) if only_ids else None
     guide = []
-    for slot_id in (
-        "category",
-        "name",
-        "segment",
-        "valueDriver",
-        "annualValue",
-        "investmentCost",
-        "spendingToDate",
-        "hoursSaved",
-        "sensitive",
-        "decision",
-        "action",
-        "forTool",
-        "forAccess",
-        "threatTypes",
-        "dataExternal",
-        "humanReview",
-        "autonomy",
-    ):
+    for slot_id in _EXTRACT_SLOT_IDS:
+        if wanted is not None and slot_id not in wanted:
+            continue
         slot = SLOTS_BY_ID[slot_id]
-        entry = {
-            "id": slot.id,
-            "question": slot.question,
-            "kind": slot.kind,
-        }
+        entry: dict = {"id": slot.id, "kind": slot.kind}
         if slot.option_values:
-            entry["allowedValues"] = slot.option_values
+            entry["vals"] = slot.option_values
         guide.append(entry)
+    if wanted is None or "summary" in wanted:
+        guide.append({"id": "summary", "kind": "text", "max": 160})
     return guide
 
 
@@ -63,6 +68,74 @@ def _parse_content(content: str) -> dict:
     if start == -1 or end == -1:
         raise ValueError("model did not return JSON")
     return json.loads(text[start : end + 1])
+
+
+def _items_from_parsed(parsed: dict) -> list[dict]:
+    """Accept compact or legacy extraction shapes without losing fields."""
+    items: list[dict] = []
+    # Reject echoed input payloads (schema/hints/text echoed back).
+    if any(k in parsed for k in ("schema", "hints", "cat", "rules", "catEx", "description")):
+        fields_obj = parsed.get("fields")
+        if not isinstance(fields_obj, dict):
+            return []
+
+    raw_list = parsed.get("extractions")
+    if isinstance(raw_list, list):
+        for item in raw_list:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            # Skip schema-echo rows that only define kind/vals with no value.
+            if "value" not in item and "v" not in item:
+                continue
+            items.append(
+                {
+                    "id": item.get("id"),
+                    "value": item.get("value", item.get("v")),
+                    "why": item.get("why", item.get("w", "")),
+                }
+            )
+        if items:
+            return items
+
+    # Compact: {"fields": {"name": "X", "category": "AI For Us"}}
+    # or {"fields": {"name": {"v": "X", "w": "..."}}}
+    fields = parsed.get("fields")
+    if isinstance(fields, dict):
+        for slot_id, raw in fields.items():
+            if isinstance(raw, dict):
+                if "value" not in raw and "v" not in raw and "kind" in raw:
+                    continue  # schema echo
+                items.append(
+                    {
+                        "id": slot_id,
+                        "value": raw.get("v", raw.get("value")),
+                        "why": raw.get("w", raw.get("why", "")),
+                    }
+                )
+            else:
+                items.append({"id": slot_id, "value": raw, "why": ""})
+        if items:
+            return items
+
+    # Flat: {"name": "X", "category": "AI For Us", ...}
+    for slot_id, raw in parsed.items():
+        if slot_id in ("extractions", "fields", "schema", "hints", "cat", "text", "stillEmpty"):
+            continue
+        if slot_id not in SLOTS_BY_ID and slot_id != "summary":
+            continue
+        if isinstance(raw, dict):
+            if "value" not in raw and "v" not in raw:
+                continue
+            items.append(
+                {
+                    "id": slot_id,
+                    "value": raw.get("v", raw.get("value")),
+                    "why": raw.get("w", raw.get("why", "")),
+                }
+            )
+        else:
+            items.append({"id": slot_id, "value": raw, "why": ""})
+    return items
 
 
 _PLACEHOLDER = re.compile(
@@ -248,101 +321,59 @@ def llm_extract(
 ) -> dict[str, dict] | None:
     if not settings.llm_configured:
         return None
-    focus = [slot_id for slot_id in (focus_ids or []) if slot_id in SLOTS_BY_ID]
+    focus = [
+        slot_id
+        for slot_id in (focus_ids or [])
+        if slot_id in SLOTS_BY_ID or slot_id == "summary"
+    ]
+    # Keep category rules tight; drop verbose question text & duplicate rule essays.
     system = (
-        "You extract fields for JazzWorld's Responsible AI approval intake. "
-        "Pull every field the description clearly supports. "
-        "Omit a field entirely when unsupported - never output N/A, Not stated, Unknown, or None. "
-        "Never invent a tool, a name, amounts, or a Yes. "
-        "categoryExamples are ONLY for choosing category - never copy their product names, "
-        "summaries, or details into extractions fields. "
-        "If the description is vague (e.g. 'I want to build a chatbot'), omit name/forTool "
-        "and write a summary that only restates what the user actually wrote. "
-        "For choice fields, copy an allowed value exactly. "
-        "Decide category carefully - do NOT default to AI For Us. "
-        "Always include a summary: 1-2 short sentences restating the request. "
-        "Do NOT copy the prompt verbatim. Max 200 characters for summary. "
-        "If the text is only a short correction, extract changed fields and omit summary. "
-        "Reply with JSON only. "
-        'Schema: {"extractions":[{"id":"...","value":"...","why":"short phrase"}]}.'
+        "You are an intake field extractor. Output JSON values only — never echo the input. "
+        "No markdown, no analysis, no chain-of-thought. "
+        "Omit fields not clearly supported. Never invent names, tools, amounts, or Yes/No. "
+        "For choice fields use an exact vals entry. "
+        "category: AI For Us=buy/roll out vendor AI; AI By Us=we build/train; "
+        "AI Against Us=assess AI threats. Do not default to AI For Us. "
+        "summary <=160 chars from the user text only. "
+        'Return exactly: {"fields":{"<id>":"<value>",...}} '
+        "Example: {\"fields\":{\"category\":\"AI For Us\",\"name\":\"Microsoft Copilot\",\"sensitive\":\"Yes\"}}"
     )
     if focus:
         system = (
-            "You extract fields for JazzWorld's Responsible AI approval intake. "
-            "This is a second pass: only fill the still-empty fields listed in stillEmpty. "
-            "Omit a field entirely when unsupported - never output N/A, Not stated, Unknown, or None. "
-            "Never invent a tool, a name, amounts, or a Yes. "
-            "Never copy names or tools from category examples unless those words appear in the description. "
-            "For choice fields, copy an allowed value exactly. "
-            "Do not invent financial figures or hours. "
-            "Reply with JSON only. "
-            'Schema: {"extractions":[{"id":"...","value":"...","why":"short phrase"}]}.'
+            "Fill only stillEmpty ids. Output JSON values only — never echo the input. "
+            "No markdown/reasoning. Omit unsupported fields. Never invent values. "
+            "Choice fields: exact vals entry. "
+            'Return exactly: {"fields":{"<id>":"<value>",...}}'
         )
     user_payload = {
-        "description": description[:8000],
-        "fields": _slot_guide()
-        + [
-            {
-                "id": "summary",
-                "question": "Write a concise 1-2 sentence summary of this AI request.",
-                "kind": "text",
-                "maxChars": 200,
-            }
+        "text": description[:4000],
+        "schema": _slot_guide(focus or None),
+        "hints": [
+            "Omit unknown fields.",
+            "name/forTool only if stated.",
+            "sensitive=Yes for confidential/financial/customer/employee data.",
+            "decision=Yes if outcomes/approvals/pricing change; else No/omit.",
+            "action=Yes if talks to people or sends/updates; No if drafts only.",
+            "forTool only AI For Us; threatTypes only AI Against Us.",
+            "segment: Consumer-Facing|Enterprise|Corporate|Internal Operations.",
+            "valueDriver: Productivity|Revenue Uplift|Cost Reduction|Customer Experience|Efficiency|Governance|Other.",
+            "money/hours only if stated.",
+            "dataExternal=Yes only if outside vendor/cloud processes data.",
         ],
-        "rules": [
-            "Never use placeholder values (N/A, Not stated, Unknown). Omit the field instead.",
-            "summary: concise AI-written restatement, not a truncated copy of the prompt.",
-            "name: extract a product/use-case name when given (quoted, called/named, or clear proper name like Microsoft Copilot).",
-            "Treat short follow-up messages as corrections or additions; extract changed fields.",
-            "category has exactly three values: AI For Us, AI By Us, AI Against Us.",
-            "AI Against Us: assessing or defending against AI-enabled threats aimed at Jazz (deepfake, phishing, voice clone, prompt injection, adversarial fraud). Prefer this when the goal is threat/risk assessment, not deploying a product.",
-            "AI By Us: we build, train, fine-tune, or deploy our own model/system (in-house, prototype, model called X). Hosting on Azure/AWS/OpenAI still counts as AI By Us if we are building it.",
-            "AI For Us: we buy, license, subscribe, or roll out someone else's product (Copilot, ChatGPT, vendor SaaS). Prefer this only when the main act is adopting a third-party tool.",
-            "If build/train language and a cloud vendor both appear, choose AI By Us.",
-            "If threat/deepfake/phishing language is the purpose, choose AI Against Us even if tools are named.",
-            "sensitive is Yes when customer, employee, financial, contract, confidential, billing, or credential data is involved; No only if text clearly says no sensitive data.",
-            "decision is Yes when output affects eligibility, pricing, ranking, credit, approvals, or recommendations that change outcomes.",
-            "action is Yes for chatbots that talk to people, or systems that send messages / update records; No when it only drafts for humans with no send/update.",
-            "threatTypes is an array and applies only to AI Against Us.",
-            "forTool / forAccess apply only to AI For Us. forTool = product name (e.g. Microsoft Copilot).",
-            "segment: map audience — customers/B2C → Consumer-Facing AI; enterprise accounts/B2B → Enterprise AI; employees/finance team/corporate → Corporate AI; ops/internal agents → Internal Operations.",
-            "valueDriver: Productivity, Revenue Uplift, Cost Reduction, Customer Experience, Efficiency, Governance, or Other — pick the best match from goals like summarise, draft, automate, save time, revenue, cost.",
-            "annualValue / investmentCost / spendingToDate: extract when an amount or ROI is stated; keep USD/$/% as written.",
-            "hoursSaved: extract when hours/FTE savings are stated; keep units (e.g. 500 hours / year).",
-            "humanReview: Always / Sometimes / No - AI output can determine the outcome — when review language appears.",
-            "dataExternal: Yes ONLY when the text clearly says data is hosted on, sent to, or processed by an outside cloud/vendor "
-            "(e.g. hosted on Azure, OpenAI, Copilot, SaaS, third-party). "
-            "If sensitive is Yes but no outside provider is stated, OMIT dataExternal — never invent Yes.",
-            "dataExternal: No when on-prem, private cloud, JazzWorld-managed, or 'no data leaves' is stated.",
-            "Never invent financial figures or hours.",
-            "categoryExamples teach category only — do not reuse their wording as name, forTool, or summary.",
-            "Vague requests must not inherit Copilot, Credit Line Recommender, deepfake, or outside-provider details.",
-        ],
-        "categoryExamples": [
-            {
-                "text": "Buy or roll out a third-party AI product on enterprise accounts.",
-                "category": "AI For Us",
-            },
-            {
-                "text": "Build or train our own model on internal data.",
-                "category": "AI By Us",
-            },
-            {
-                "text": "Assess an AI-enabled threat aimed at our staff or processes.",
-                "category": "AI Against Us",
-            },
-        ],
+        "cat": {
+            "AI For Us": "buy/roll out vendor product",
+            "AI By Us": "build/train our model",
+            "AI Against Us": "assess AI threat",
+        },
     }
     if focus:
         user_payload["stillEmpty"] = focus
-        user_payload["rules"] = [
-            "Only extract ids listed in stillEmpty when the description clearly supports them.",
-            "Omit every other field, including summary, unless it is in stillEmpty.",
-            *user_payload["rules"],
-        ]
+        user_payload["hints"] = ["Only stillEmpty ids.", *user_payload["hints"]]
     payload = {
         "model": settings.llm_model,
         "temperature": 0,
+        # Cap completion: field map fits well under this; stops runaway/echo text.
+        "max_tokens": 450,
         "messages": [
             {
                 "role": "system",
@@ -350,7 +381,7 @@ def llm_extract(
             },
             {
                 "role": "user",
-                "content": json.dumps(user_payload, ensure_ascii=False),
+                "content": json.dumps(user_payload, ensure_ascii=False, separators=(",", ":")),
             },
         ],
     }
@@ -394,7 +425,7 @@ def llm_extract(
         return None
 
     found = {}
-    for item in parsed.get("extractions") or []:
+    for item in _items_from_parsed(parsed):
         if not isinstance(item, dict):
             continue
         accepted = _accept(str(item.get("id") or ""), item.get("value"), item.get("why") or "")

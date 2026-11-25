@@ -30,3 +30,7 @@ Thumbs.db
 *.log
 tmp/
 temp/
+
+# Isolated experiment worktrees
+.tmp-reha-test/
+.tmp-aims-latency-opt/

@@ -1,0 +1,211 @@
+{
+  "info": {
+    "_postman_id": "syra-api-required-2026-11-17",
+    "name": "SYRA API — Required (tested OK)",
+    "description": "Minimal Postman collection of **required APIs that succeeded** against live SYRA.\n\n**Live base URL:** https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk\n**API prefix:** /api/v1\n\n**How to run**\n1. Auth → Login (saves `accessToken`)\n2. AIMS → List submissions (copy a `referenceId` if needed)\n3. AIMS → Get submission by referenceId\n\n**Demo reviewer (AIMS fetch):**\n- email: `rahim.qureshi@jazz.example`\n- password: `JazzDemo-2026`\n\nTested 2026-11-17 on live. Collection default `referenceId` is a live sample: `SYRA-20261116-8J6HZ`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "referenceId",
+      "value": "SYRA-20261116-8J6HZ"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login (get Bearer token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  if (json.accessToken) {",
+                  "    pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "  }",
+                  "  pm.test('Login returns accessToken', function () {",
+                  "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "  });",
+                  "} catch (e) {",
+                  "  pm.test('Login JSON parse', function () { throw e; });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rahim.qureshi@jazz.example\",\n  \"password\": \"JazzDemo-2026\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "description": "Required. Returns JWT `accessToken` (auto-saved). Use reviewer for AIMS fetch."
+          },
+          "response": []
+        },
+        {
+          "name": "Current user (me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Has email', function () { pm.expect(json.email).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "me"]
+            },
+            "description": "Confirms the Bearer token and returns the signed-in user."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. AIMS inbound fetch",
+      "item": [
+        {
+          "name": "List submissions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "const rows = json.requests || json.items || [];",
+                  "pm.test('Returns requests array', function () { pm.expect(rows).to.be.an('array'); });",
+                  "if (rows.length && rows[0].referenceId) {",
+                  "  pm.collectionVariables.set('referenceId', rows[0].referenceId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/submissions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "submissions"]
+            },
+            "description": "Required for AIMS. Lists submissions visible to the caller. Auto-saves first `referenceId` when present."
+          },
+          "response": []
+        },
+        {
+          "name": "Get submission by referenceId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('Has referenceId', function () {",
+                  "  pm.expect(json.referenceId).to.be.a('string').and.not.empty;",
+                  "});",
+                  "if (json.referenceId) {",
+                  "  pm.collectionVariables.set('referenceId', json.referenceId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/submissions/{{referenceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "submissions", "{{referenceId}}"]
+            },
+            "description": "Primary AIMS inbound call. Returns the full submission for one `referenceId`.\n\nRun **List submissions** first if the default reference is unknown.\n\nNote: `report.contentBase64` appears when a scored final report is available."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Health (optional smoke)",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('status ok', function () { pm.expect(json.status).to.eql('ok'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Optional. No auth. Confirms the service is up."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

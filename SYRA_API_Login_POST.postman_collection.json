@@ -1,0 +1,52 @@
+{
+  "info": {
+    "_postman_id": "syra-api-login-post-only",
+    "name": "SYRA API — Login POST only",
+    "description": "Single required POST API for SYRA authentication.\n\n**URL:** POST {{baseUrl}}/api/v1/auth/login\n\n**Demo reviewer:**\n- email: rahim.qureshi@jazz.example\n- password: JazzDemo-2026\n\nResponse includes `accessToken` — use as:\n`Authorization: Bearer <accessToken>` on later GET calls.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk"
+    }
+  ],
+  "item": [
+    {
+      "name": "Login (POST)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Returns accessToken', function () {",
+              "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"rahim.qureshi@jazz.example\",\n  \"password\": \"JazzDemo-2026\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      },
+      "response": []
+    }
+  ]
+}

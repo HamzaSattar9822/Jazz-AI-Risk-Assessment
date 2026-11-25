@@ -79,9 +79,33 @@ spec:
               value: https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk/api/v1/auth/oidc/callback
             - name: ENTRA_ALLOWED_ROLES
               value: requester,reviewer,admin
+            # Same corporate TLS posture as LLM_VERIFY_SSL (Entra metadata/token/JWKS).
+            - name: ENTRA_VERIFY_SSL
+              value: "false"
+            - name: ENTRA_HTTP_TIMEOUT_SECONDS
+              value: "30"
             # CORS is set at deploy time to the Route host (see deploy.sh).
             - name: CORS_ORIGINS
               value: https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk
+            # Optional product features (RAG + semantic gatekeeper + Syra explanations)
+            - name: FEATURE_RAG_ENABLED
+              value: "true"
+            - name: FEATURE_GATEKEEPER_ENABLED
+              value: "true"
+            - name: FEATURE_SYRA_EXPLANATIONS_ENABLED
+              value: "true"
+            - name: RAG_ENABLED
+              value: "true"
+            - name: RAG_INDEX_PATH
+              value: knowledge_base/aira_knowledge.sqlite3
+            - name: RAG_TOP_K
+              value: "5"
+            - name: RAG_MIN_TERM_COVERAGE
+              value: "1"
+            - name: RAG_TIMEOUT_SECONDS
+              value: "35"
+            - name: RAG_VERIFY_SSL
+              value: "false"
           readinessProbe:
             httpGet:
               path: /health
@@ -94,12 +118,14 @@ spec:
               port: http
             initialDelaySeconds: 15
             periodSeconds: 20
+          # Higher requests reduce CFS throttling under OpenShift (was 100m — main
+          # non-LLM latency cause for API/UI). Does not change app logic.
           resources:
             requests:
-              cpu: 100m
-              memory: 256Mi
+              cpu: "500m"
+              memory: 512Mi
             limits:
-              cpu: "1"
+              cpu: "2"
               memory: 1Gi
           volumeMounts:
             - name: aira-db

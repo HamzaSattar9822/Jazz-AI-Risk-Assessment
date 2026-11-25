@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -72,12 +73,31 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Transport-only: shrink large portal HTML/JSON over the OpenShift route.
+    # Skip /stream paths — gzip buffering hides progressive NDJSON until the LLM finishes.
+    class _SelectiveGZipMiddleware(GZipMiddleware):
+        async def __call__(self, scope, receive, send):  # type: ignore[no-untyped-def]
+            if scope.get("type") == "http":
+                path = scope.get("path") or ""
+                if path.endswith("/stream") or path.endswith("/sessions/stream"):
+                    await self.app(scope, receive, send)
+                    return
+            await super().__call__(scope, receive, send)
+
+    app.add_middleware(_SelectiveGZipMiddleware, minimum_size=500)
+
+    _STATIC_HEADERS = {
+        "Cache-Control": "public, max-age=120",
+    }
 
     @app.get("/health")
     def health():
         from app.mail.service import mail_status
 
         mail = mail_status(settings)
+        rag_index = Path(settings.rag_index_path)
+        if not rag_index.is_absolute():
+            rag_index = Path(__file__).resolve().parents[1] / rag_index
         return {
             "status": "ok",
             "methodology": METHODOLOGY_VERSION,
@@ -85,16 +105,46 @@ def create_app() -> FastAPI:
             "llmModel": settings.llm_model if settings.llm_configured else None,
             "emailConfigured": bool(mail["configured"] and mail["provider"] != "log"),
             "ssoConfigured": settings.entra_configured,
+            "features": {
+                "rag": settings.feature_rag_enabled,
+                "gatekeeper": settings.feature_gatekeeper_enabled,
+                "syraExplanations": settings.feature_syra_explanations_enabled,
+            },
+            "ragEnabled": bool(
+                settings.feature_rag_enabled and settings.rag_enabled
+            ),
+            "ragIndexReady": bool(
+                settings.feature_rag_enabled
+                and settings.rag_enabled
+                and rag_index.is_file()
+            ),
             "mail": mail,
         }
 
     portal_html = _portal_html()
     framework_json = _framework_json()
 
+    # Optional: Risk Profile "?" explanations (CSV lookup; no LLM).
+    if settings.feature_syra_explanations_enabled:
+        from app.services.syra_explanations import get_explanation
+
+        @app.get("/api/v1/risk-profile/explanations/{question_id}")
+        def syra_risk_profile_explanation(question_id: str):
+            explanation = get_explanation(question_id)
+            if explanation is None:
+                from fastapi import HTTPException
+
+                raise HTTPException(status_code=404, detail="Explanation not found")
+            return {"questionId": question_id, "explanation": explanation}
+
     @app.get("/")
     def root():
         if portal_html is not None:
-            return FileResponse(portal_html)
+            return FileResponse(
+                portal_html,
+                media_type="text/html; charset=utf-8",
+                headers=_STATIC_HEADERS,
+            )
         return {
             "service": "JazzWorld AI Approval API",
             "docs": "/docs",
@@ -106,15 +156,36 @@ def create_app() -> FastAPI:
     def portal():
         if portal_html is None:
             return {"message": "Portal HTML was not packaged with this build."}
-        return FileResponse(portal_html)
+        return FileResponse(
+            portal_html,
+            media_type="text/html; charset=utf-8",
+            headers=_STATIC_HEADERS,
+        )
 
     @app.get("/aira_risk_framework.json")
     def aira_framework():
         if framework_json is None:
             return {"message": "aira_risk_framework.json was not packaged with this build."}
-        return FileResponse(framework_json, media_type="application/json")
+        return FileResponse(
+            framework_json,
+            media_type="application/json",
+            headers=_STATIC_HEADERS,
+        )
 
     app.include_router(router, prefix="/api/v1")
+
+    # Optional: semantic definition gatekeeper (does not replace intake routes).
+    if settings.feature_gatekeeper_enabled:
+        from app.api.gatekeeper_router import router as gatekeeper_router
+
+        app.include_router(gatekeeper_router, prefix="/api/v1")
+        logger.info("Feature enabled: semantic gatekeeper (/api/v1/gatekeeper)")
+
+    if settings.feature_rag_enabled:
+        logger.info("Feature enabled: RAG knowledge assistant (intake chat)")
+    if settings.feature_syra_explanations_enabled:
+        logger.info("Feature enabled: Syra risk-profile explanations")
+
     if portal_html is not None and portal_html.parent.is_dir():
         # Optional assets directory when packaged as /app/static/
         static_dir = portal_html.parent

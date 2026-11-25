@@ -5,6 +5,11 @@ metadata:
   namespace: ai-risk
   labels:
     app: jazz-ai-risk-assessment
+  annotations:
+    # Allow long LLM intake calls through the edge router (default ~30s caused 504s).
+    haproxy.router.openshift.io/timeout: 120s
+    # Prefer sticking to one endpoint while we run a single replica.
+    haproxy.router.openshift.io/balance: source
 spec:
   # Host is optional — OpenShift assigns one if omitted.
   # Expected pattern on this cluster:

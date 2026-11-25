@@ -1,7 +1,7 @@
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api import COOKIE_NAME, current_user, reviewer
@@ -33,6 +33,7 @@ from app.services.intake_flow import (
     examples,
     extract_description,
     get_owned,
+    iter_create_session_progress,
     list_sessions_for,
     reset_slot,
     view_session,
@@ -219,6 +220,46 @@ def open_session(body: SessionCreate, user: User = Depends(current_user), db: Se
     except IntakeError as exc:
         _raise_intake(exc)
     return view_session(draft)
+
+
+@router.post("/intake/sessions/stream")
+def open_session_stream(
+    body: SessionCreate,
+    user: User = Depends(current_user),
+):
+    """Progressive create: keyword fills first, then LLM fields one-by-one (NDJSON)."""
+    import json
+
+    from app.db import SessionLocal
+
+    settings = get_settings()
+    description = body.description
+    user_id = user.id
+
+    def generate():
+        db = SessionLocal()
+        try:
+            row = db.get(User, user_id)
+            if row is None:
+                yield json.dumps({"type": "error", "message": "User not found."}, ensure_ascii=False) + "\n"
+                return
+            for chunk in iter_create_session_progress(db, row, description, settings):
+                yield chunk
+        except IntakeError as exc:
+            yield json.dumps({"type": "error", "message": exc.message}, ensure_ascii=False) + "\n"
+        except Exception as exc:  # noqa: BLE001 — surface stream failures to the UI
+            yield json.dumps({"type": "error", "message": str(exc) or "Session create failed."}, ensure_ascii=False) + "\n"
+        finally:
+            db.close()
+
+    return StreamingResponse(
+        generate(),
+        media_type="application/x-ndjson",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/intake/sessions/{session_id}")

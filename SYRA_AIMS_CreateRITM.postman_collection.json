@@ -1,0 +1,263 @@
+{
+  "info": {
+    "name": "SYRA \u2192 AIMS Create RITM",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Creates a new SYRA request on live, scores it, builds the AIMS CreateAIMSRITM body (with report PDF base64) and POSTs it to {{aimsUrl}}. Set aimsUrl + aimsAuth (e.g. 'Basic xxx') to hit AIMS."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk"
+    },
+    {
+      "key": "aimsUrl",
+      "value": ""
+    },
+    {
+      "key": "aimsAuth",
+      "value": ""
+    },
+    {
+      "key": "portalPayload",
+      "value": "{\"category\": \"AI For Us\", \"screening\": {\"data\": \"Yes\", \"decision\": \"No\", \"action\": \"No\"}, \"aiSystem\": {\"name\": \"HR Policy Assistant (AIMS RITM test)\", \"businessOwner\": \"Ayesha Khan\", \"businessUnit\": \"Technology\", \"summary\": \"AI chatbot for HR policy Q&A with human review before answers are shared.\", \"description\": \"Pilot AI chatbot for JazzWorld HR staff answering leave, benefits, and onboarding policy questions from approved HR documents only. No payroll/medical access. HR specialist reviews answers before sharing. Created for ServiceNow decision write-back test.\"}, \"conditionalInformation\": {\"aiForUs\": {\"toolOrPlatform\": \"Custom HR policy chatbot\", \"accessMethod\": \"JazzWorld enterprise / corporate account\"}, \"data\": {\"externalProcessing\": \"No\"}, \"businessValue\": {\"segment\": \"Enterprise AI\", \"valueDriver\": \"Productivity\", \"annualValue\": \"USD 50,000\", \"investmentCost\": \"USD 10,000\", \"spendingToDate\": \"USD 0\", \"hoursSaved\": \"500\"}}, \"provenance\": {\"category\": {\"value\": \"AI For Us\", \"source\": \"you\", \"confirmedByRequester\": true}, \"name\": {\"value\": \"HR Policy Assistant (AIMS RITM test)\", \"source\": \"you\", \"confirmedByRequester\": true}, \"owner\": {\"value\": \"Ayesha Khan\", \"source\": \"you\", \"confirmedByRequester\": true}, \"businessUnit\": {\"value\": \"Technology\", \"source\": \"you\", \"confirmedByRequester\": true}, \"segment\": {\"value\": \"Enterprise AI\", \"source\": \"you\", \"confirmedByRequester\": true}, \"valueDriver\": {\"value\": \"Productivity\", \"source\": \"you\", \"confirmedByRequester\": true}, \"annualValue\": {\"value\": \"USD 50,000\", \"source\": \"you\", \"confirmedByRequester\": true}, \"investmentCost\": {\"value\": \"USD 10,000\", \"source\": \"you\", \"confirmedByRequester\": true}, \"spendingToDate\": {\"value\": \"USD 0\", \"source\": \"you\", \"confirmedByRequester\": true}, \"hoursSaved\": {\"value\": \"500\", \"source\": \"you\", \"confirmedByRequester\": true}, \"sensitive\": {\"value\": \"Yes\", \"source\": \"you\", \"confirmedByRequester\": true}, \"decision\": {\"value\": \"No\", \"source\": \"you\", \"confirmedByRequester\": true}, \"action\": {\"value\": \"No\", \"source\": \"you\", \"confirmedByRequester\": true}, \"forTool\": {\"value\": \"Custom HR policy chatbot\", \"source\": \"you\", \"confirmedByRequester\": true}, \"forAccess\": {\"value\": \"JazzWorld enterprise / corporate account\", \"source\": \"you\", \"confirmedByRequester\": true}, \"dataExternal\": {\"value\": \"No\", \"source\": \"you\", \"confirmedByRequester\": true}}, \"intake\": {\"mode\": \"portal\", \"questionsAsked\": 0, \"fieldsFilledFromDescription\": 0, \"extractor\": \"portal\"}}"
+    },
+    {
+      "key": "adEmail",
+      "value": "ayesha.khan@jazz.example"
+    }
+  ],
+  "item": [
+    {
+      "name": "Login ayesha.khan",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200',()=>pm.response.to.have.status(200));pm.collectionVariables.set('requesterToken',pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"ayesha.khan@jazz.example\", \"password\": \"JazzDemo-2026\"}"
+        }
+      }
+    },
+    {
+      "name": "Create SYRA request",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const d=new Date().toISOString().slice(0,10).replace(/-/g,'');",
+              "const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=c[Math.floor(Math.random()*c.length)];",
+              "const ref='SYRA-'+d+'-'+s;pm.collectionVariables.set('referenceId',ref);",
+              "const p=JSON.parse(pm.collectionVariables.get('portalPayload'));p.referenceId=ref;p.submittedAt=new Date().toISOString();",
+              "pm.collectionVariables.set('createBody',JSON.stringify(p));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('created',()=>pm.expect(pm.response.code).to.be.oneOf([200,201]));console.log('REF',pm.collectionVariables.get('referenceId'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{requesterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/submissions",
+        "body": {
+          "mode": "raw",
+          "raw": "{{createBody}}"
+        }
+      }
+    },
+    {
+      "name": "Login rahim.qureshi",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200',()=>pm.response.to.have.status(200));pm.collectionVariables.set('reviewerToken',pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rahim.qureshi@jazz.example\", \"password\": \"JazzDemo-2026\"}"
+        }
+      }
+    },
+    {
+      "name": "Score (RAIO assessment)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('scored',()=>pm.expect(pm.response.code).to.be.oneOf([200,201]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{reviewerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/submissions/{{referenceId}}/assessment",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"scores\": {\"impact\": {\"business\": {\"Business Criticality\": 3, \"Customer / Service Impact\": 3, \"Decision Consequence\": 3, \"Operational Dependency\": 3, \"Financial Exposure\": 3, \"Resilience / Continuity\": 3, \"Third-Party / Supplier Dependency\": 3, \"Strategic / Sovereignty Dependency\": 3}, \"peopleData\": {\"Population Affected\": 3, \"Vulnerable / Higher-Impact Groups\": 3, \"Employee Impact\": 3, \"Customer Impact\": 3, \"Data Sensitivity\": 3, \"Personal Data Exposure\": 3, \"Privacy / Data Protection\": 3, \"Individual Consequence\": 3, \"Human Rights / Wellbeing\": 3}, \"ai\": {\"Fairness & Non-Discrimination\": 3, \"Safety & Reliability\": 3, \"Transparency & Explainability\": 3, \"Human Oversight & Autonomy\": 3, \"Cybersecurity\": 3, \"Legal & Regulatory\": 3, \"Reputation & Trust\": 3, \"Societal Impact\": 3}}, \"likelihood\": {\"occurrence\": {\"Historical Occurrence\": 3, \"Frequency of Use\": 3, \"Scale of Exposure\": 3, \"Duration / Persistence of Exposure\": 3, \"Change / Volatility\": 3}, \"feasibility\": {\"Technical Feasibility\": 3, \"Access Required\": 3, \"Skill / Complexity Required\": 3, \"Foreseeable Misuse\": 3, \"Model / Data Susceptibility\": 3}}, \"controls\": {\"Preventive Controls\": 3, \"Detective Controls\": 3, \"Human Oversight Controls\": 3, \"Governance Controls\": 3, \"Control Validation / Testing\": 3}}, \"humanReview\": {\"status\": \"APPROVED\", \"reviewedBy\": \"rahim.qureshi@jazz.example\"}}"
+        }
+      }
+    },
+    {
+      "name": "Get submission",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200',()=>pm.response.to.have.status(200));pm.collectionVariables.set('sub',pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{reviewerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/submissions/{{referenceId}}"
+      }
+    },
+    {
+      "name": "Get report PDF",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('pdf',()=>pm.response.to.have.status(200));",
+              "const s=JSON.parse(pm.collectionVariables.get('sub'));const a=s.assessment,g=a.result.residualRiskGovernance,ref=s.referenceId;",
+              "const ad=pm.variables.get('adEmail')||s.requester.email;",
+              "const body={referenceId:ref,aiSystem:{name:s.payload.aiSystem.name,businessOwner:{name:s.payload.aiSystem.businessOwner,email:ad},businessUnit:s.payload.aiSystem.businessUnit},",
+              "requestor:{email:ad},screening:s.payload.screening,",
+              "riskAssessment:{residualRiskScore:s.residualRiskScore,severity:g.severity,tier:g.tier,baseApprovalLevel:g.approval},",
+              "raiAssessment:{validationStatus:'Yes',assessedBy:ad,assessedAt:a.assessedAt.split('.')[0]+'Z'},",
+              "assessmentUrl:pm.collectionVariables.get('baseUrl')+'/?ref='+ref,",
+              "report:{fileName:'SYRA_Final_Approval_Report.pdf',contentType:'application/pdf',contentBase64:pm.response.stream.toString('base64')}};",
+              "pm.collectionVariables.set('aimsBody',JSON.stringify(body));",
+              "const short=JSON.parse(JSON.stringify(body));short.report.contentBase64=short.report.contentBase64.slice(0,40)+'...';",
+              "console.log('AIMS_BODY',JSON.stringify(short,null,1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{reviewerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/submissions/{{referenceId}}/report.pdf"
+      }
+    },
+    {
+      "name": "AIMS CreateAIMSRITM",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "if(!pm.variables.get('aimsUrl')){console.log('SKIP: aimsUrl not set');pm.execution.skipRequest();}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('AIMS 2xx',()=>pm.expect(pm.response.code).to.be.within(200,299));console.log('AIMS_RESPONSE',pm.response.text());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "{{aimsAuth}}"
+          }
+        ],
+        "url": "{{aimsUrl}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{{aimsBody}}"
+        }
+      }
+    }
+  ]
+}

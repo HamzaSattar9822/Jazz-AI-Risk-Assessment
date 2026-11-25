@@ -412,27 +412,31 @@ def _guard_open(draft: IntakeSession) -> None:
         raise IntakeError("This request has already been submitted.", 409)
 
 
-def create_session(db: Session, user: User, description: str, settings: Settings) -> IntakeSession:
-    description = description.strip()
-    if len(description) < 15:
-        raise IntakeError("Describe the request in at least 15 characters.", 422)
-    state = initial_state(user.name, user.business_unit, description)
-    found, extractor = _extract(description, settings)
-    state["extractor"] = extractor
-    apply_extractions(state, found)
-    # Put description drafts straight on the form; chat only asks what's still empty.
-    _confirm_inferred(state)
-    # Second full extract for remaining empties only — never overwrite confirmed answers.
-    empty_ids = _empty_fillable_ids(state)
-    if empty_ids:
-        more, more_extractor = _extract(description, settings, focus_ids=empty_ids)
-        applied_more = apply_extractions(
-            state, more, allow_update=False, mark_confirmed=True
-        )
-        if applied_more:
-            state["extractor"] = more_extractor or extractor
-        _confirm_inferred(state)
-    _apply_summary(state, found)
+def _keyword_only_extract(description: str) -> dict:
+    """Fast offline fill used before the (slower) LLM pass."""
+    found = _merge_extractions(keyword_extract(description), None)
+    classified = classify_category(description)
+    if classified:
+        found["category"] = {
+            "value": classified["value"],
+            "why": classified["why"],
+            "source": "description",
+        }
+    cat = (found.get("category") or {}).get("value")
+    if cat != "AI For Us":
+        found.pop("forTool", None)
+        found.pop("forAccess", None)
+    if cat != "AI Against Us":
+        found.pop("threatTypes", None)
+    found["summary"] = {
+        "value": make_summary(description),
+        "why": "concise summary of your description",
+        "source": "auto",
+    }
+    return found
+
+
+def _finalize_session_intro(state: dict, found: dict, *, user_text: str = "") -> None:
     values = values_of(state)
     if found:
         intro = (
@@ -443,10 +447,32 @@ def create_session(db: Session, user: User, description: str, settings: Settings
         intro = (
             "Thanks. Choose how you'd like to complete the form: with SYRA's assistance or manually."
         )
-    _say(state, "user", description)
+    transcript = state.setdefault("transcript", [])
+    if user_text and not any(t.get("role") == "user" for t in transcript):
+        _say(state, "user", user_text)
+    # Replace any temporary “working” assistant line with the final intro.
+    while (
+        transcript
+        and transcript[-1].get("role") == "assistant"
+        and (transcript[-1].get("meta") or {}).get("progress")
+    ):
+        transcript.pop()
     _say(state, "assistant", intro)
-    # Early flags are shown beneath the form, not in the chat.
     _announce(state, values)
+
+
+def create_session(db: Session, user: User, description: str, settings: Settings) -> IntakeSession:
+    description = description.strip()
+    if len(description) < 15:
+        raise IntakeError("Describe the request in at least 15 characters.", 422)
+    state = initial_state(user.name, user.business_unit, description)
+    # Single LLM pass (plus keywords). A second LLM pass doubled create-session latency.
+    found, extractor = _extract(description, settings)
+    state["extractor"] = extractor
+    apply_extractions(state, found)
+    _confirm_inferred(state)
+    _apply_summary(state, found)
+    _finalize_session_intro(state, found, user_text=description)
     draft = IntakeSession(
         id=str(uuid.uuid4()),
         user_id=user.id,
@@ -457,6 +483,95 @@ def create_session(db: Session, user: User, description: str, settings: Settings
     db.commit()
     db.refresh(draft)
     return draft
+
+
+def _ndjson_line(payload: dict) -> str:
+    import json
+
+    # Pad so proxies/browsers flush the chunk before the slow LLM call.
+    line = json.dumps(payload, ensure_ascii=False)
+    return line + (" " * max(0, 2048 - len(line))) + "\n"
+
+
+def iter_create_session_progress(db: Session, user: User, description: str, settings: Settings):
+    """Yield NDJSON progress events so the UI can fill fields as work completes.
+
+    1) keyword/category fill (fast)
+    2) one LLM extract, then each newly filled field emitted one-by-one
+    3) done with the final session view
+    """
+    import time
+
+    description = description.strip()
+    if len(description) < 15:
+        raise IntakeError("Describe the request in at least 15 characters.", 422)
+
+    state = initial_state(user.name, user.business_unit, description)
+    _say(state, "user", description)
+    _say(
+        state,
+        "assistant",
+        "Reading your description and filling what I can…",
+        meta={"progress": True},
+    )
+
+    keyword_found = _keyword_only_extract(description)
+    state["extractor"] = "keyword"
+    apply_extractions(state, keyword_found)
+    _confirm_inferred(state)
+    _apply_summary(state, keyword_found)
+
+    draft = IntakeSession(
+        id=str(uuid.uuid4()),
+        user_id=user.id,
+        description=description,
+        state=state,
+    )
+    db.add(draft)
+    db.commit()
+    db.refresh(draft)
+
+    yield _ndjson_line({"type": "status", "message": "Filled quick matches from your text…"})
+    yield _ndjson_line({"type": "partial", "view": view_session(draft)})
+    time.sleep(0.05)
+
+    llm_found: dict = {}
+    if settings.llm_configured:
+        yield _ndjson_line({"type": "status", "message": "SYRA is extracting more details…"})
+        time.sleep(0.05)
+        llm_found, extractor = _extract(description, settings)
+        if llm_found:
+            applied = apply_extractions(
+                state, llm_found, allow_update=True, mark_confirmed=True
+            )
+            _confirm_inferred(state)
+            _apply_summary(state, llm_found)
+            state["extractor"] = extractor
+            _touch(draft, state)
+            db.commit()
+            db.refresh(draft)
+            # Emit fields one-by-one for perceived progress (data already ready).
+            for slot_id in applied:
+                view = view_session(draft)
+                slot = next((s for s in view["slots"] if s["id"] == slot_id), None)
+                if not slot:
+                    continue
+                yield _ndjson_line(
+                    {
+                        "type": "field",
+                        "slotId": slot_id,
+                        "slot": slot,
+                        "view": view,
+                    }
+                )
+                time.sleep(0.09)
+
+    found_for_intro = llm_found or keyword_found
+    _finalize_session_intro(state, found_for_intro, user_text=description)
+    _touch(draft, state)
+    db.commit()
+    db.refresh(draft)
+    yield _ndjson_line({"type": "done", "view": view_session(draft)})
 
 
 def get_owned(db: Session, user: User, session_id: str) -> IntakeSession:
@@ -532,6 +647,32 @@ def add_message(db: Session, draft: IntakeSession, text: str, settings: Settings
     user = draft.user
     if user is None:
         user = db.get(User, draft.user_id)
+
+    # Optional RAG: policy/methodology questions stay in-chat and do not
+    # alter the use-case description. Disable with FEATURE_RAG_ENABLED=false.
+    if getattr(settings, "feature_rag_enabled", False) and getattr(
+        settings, "rag_enabled", True
+    ):
+        from app.rag.service import answer_question, is_knowledge_question
+
+        if is_knowledge_question(text):
+            _say(state, "user", text)
+            knowledge = answer_question(text, settings)
+            _say(
+                state,
+                "assistant",
+                knowledge["answer"],
+                meta={
+                    "knowledgeAnswer": True,
+                    "grounded": knowledge.get("grounded", False),
+                    "sources": knowledge.get("sources", []),
+                },
+            )
+            _touch(draft, state)
+            db.commit()
+            db.refresh(draft)
+            return draft
+
     memory = build_user_memory(db, user, exclude_session_id=draft.id) if user else {
         "priorSessions": [],
         "priorSubmissions": [],

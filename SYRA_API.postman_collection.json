@@ -1,0 +1,509 @@
+{
+  "info": {
+    "_postman_id": "syra-api-2026-11-12",
+    "name": "SYRA API — Jazz AI Risk Assessment",
+    "description": "Postman collection for the SYRA (AI Risk Assessment) API.\n\n**Live base URL:** https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk\n**Local:** http://127.0.0.1:8000\n**API prefix:** /api/v1\n\n**Auth:** Run **Auth → Login** first. The test script saves `accessToken` automatically.\n\n**Demo users** (password `JazzDemo-2026`):\n- ayesha.khan@jazz.example — requester\n- rahim.qureshi@jazz.example — reviewer (AIMS fetch / decisions)\n- sana.malik@jazz.example — governance\n\n**AIMS inbound:** use Login (reviewer) → List submissions → Get submission by referenceId.\nFinal Approval Report for AIMS is expected in the same JSON as `report.contentBase64` (no separate PDF API for AIMS). The `/report.pdf` request is optional/internal.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "sessionId",
+      "value": ""
+    },
+    {
+      "key": "referenceId",
+      "value": "SYRA-20261112-OZEMX"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Health",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "No auth. Confirms service, LLM, SSO, and mail status flags."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login (get Bearer token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  if (json.accessToken) {",
+                  "    pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "  }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rahim.qureshi@jazz.example\",\n  \"password\": \"JazzDemo-2026\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "description": "Returns JWT `accessToken`. Collection auto-saves it to `{{accessToken}}`.\nUse reviewer for AIMS fetch; switch email to ayesha.khan@jazz.example for intake."
+          },
+          "response": []
+        },
+        {
+          "name": "Current user (me)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "me"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "OIDC config",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/oidc/config",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "oidc", "config"]
+            },
+            "description": "Whether Microsoft Entra SSO is enabled (browser flow uses /auth/oidc/login)."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "logout"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. AIMS inbound fetch",
+      "item": [
+        {
+          "name": "List submissions",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/submissions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "submissions"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "submitted",
+                  "description": "Optional filter",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "AI For Us",
+                  "description": "Optional: AI For Us | AI By Us | AI Against Us",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List requests visible to the caller. Reviewers see all; requesters see their own.\nCopy a `referenceId` into the collection variable before Get by referenceId."
+          },
+          "response": []
+        },
+        {
+          "name": "Get submission by referenceId (inbound + report)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  if (json.referenceId) {",
+                  "    pm.collectionVariables.set('referenceId', json.referenceId);",
+                  "  }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/submissions/{{referenceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "submissions", "{{referenceId}}"]
+            },
+            "description": "Primary **AIMS inbound** call. Returns the full submission.\n\n**Agreed AIMS-shaped report fields** (when report is ready):\n```json\n\"report\": {\n  \"fileName\": \"SYRA_Final_Approval_Report.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"contentBase64\": \"<COMPLETE_BASE64_ENCODED_PDF_CONTENT>\"\n}\n```\nUntil wired end-to-end, the live JSON may still expose raw `payload` / `assessment` / `decision` fields — map into the AIMS template as needed."
+          },
+          "response": [
+            {
+              "name": "Example AIMS inbound shape (with report)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/submissions/{{referenceId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "submissions", "{{referenceId}}"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"referenceId\": \"AIRA-123315-03350\",\n  \"aiSystem\": {\n    \"name\": \"AI-Powered Customer Support Assistant\",\n    \"businessOwner\": {\n      \"name\": \"Ahmed Khan\",\n      \"email\": \"ahmed.khan@example.com\"\n    },\n    \"businessUnit\": \"Technology\"\n  },\n  \"requestor\": {\n    \"email\": \"nabiha.shahid@jazz.com.pk\"\n  },\n  \"screening\": {\n    \"data\": \"Yes\",\n    \"decision\": \"Yes\",\n    \"action\": \"Yes\"\n  },\n  \"riskAssessment\": {\n    \"residualRiskScore\": 72,\n    \"severity\": \"High\",\n    \"tier\": \"Tier 3\",\n    \"baseApprovalLevel\": \"HoD\"\n  },\n  \"raiAssessment\": {\n    \"validationStatus\": \"Yes\",\n    \"assessedBy\": \"rai.validator@example.com\",\n    \"assessedAt\": \"2026-10-20T09:00:00Z\"\n  },\n  \"assessmentUrl\": \"https://aims.example.com/submissions/AIRA-20261021-00001\",\n  \"report\": {\n    \"fileName\": \"SYRA_Final_Approval_Report.pdf\",\n    \"contentType\": \"application/pdf\",\n    \"contentBase64\": \"<COMPLETE_BASE64_ENCODED_PDF_CONTENT>\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Download report.pdf (optional / internal)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/pdf" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/submissions/{{referenceId}}/report.pdf",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "submissions", "{{referenceId}}", "report.pdf"]
+            },
+            "description": "Optional binary PDF download. **AIMS will not use this** — they consume Base64 via Get submission JSON instead."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Intake (requester)",
+      "item": [
+        {
+          "name": "List example prompts",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/intake/examples",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "intake", "examples"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create intake session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  if (json.id) {",
+                  "    pm.collectionVariables.set('sessionId', json.id);",
+                  "  }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"We want to roll out Microsoft Copilot for our finance team on enterprise accounts to summarise contracts and draft board reports. It will read confidential contracts and financial figures. The team reviews everything before it is used.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/intake/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "intake", "sessions"]
+            },
+            "description": "Creates a chat session and runs extraction (may take several seconds via Qwen). Saves `sessionId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get session",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/intake/sessions/{{sessionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "intake", "sessions", "{{sessionId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Send chat message",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Business owner is Ayesha Khan in Finance. Employees only, humans approve all drafts.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/intake/sessions/{{sessionId}}/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "intake", "sessions", "{{sessionId}}", "messages"]
+            },
+            "description": "Body field is `text` (not `message`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Confirm pending slots",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotIds\": [\"name\", \"category\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/intake/sessions/{{sessionId}}/confirm",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "intake", "sessions", "{{sessionId}}", "confirm"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Answer slot",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slotId\": \"annualValue\",\n  \"value\": \"100000\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/intake/sessions/{{sessionId}}/answers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "intake", "sessions", "{{sessionId}}", "answers"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Duplicate check",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/intake/sessions/{{sessionId}}/duplicate-check",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "intake", "sessions", "{{sessionId}}", "duplicate-check"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Submit intake session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  const json = pm.response.json();",
+                  "  if (json.referenceId) {",
+                  "    pm.collectionVariables.set('referenceId', json.referenceId);",
+                  "  }",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/intake/sessions/{{sessionId}}/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "intake", "sessions", "{{sessionId}}", "submit"]
+            },
+            "description": "Requires `readyToSubmit=true` on the session. Saves returned `referenceId`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. RAIO decision write-back",
+      "item": [
+        {
+          "name": "Record decision (with ServiceNow RITM)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"approved_with_conditions\",\n  \"conditions\": \"Quarterly human review of model outputs.\",\n  \"notes\": \"Approved pending privacy sign-off.\",\n  \"serviceNowTicket\": \"RITM0123456\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/submissions/{{referenceId}}/decision",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "submissions", "{{referenceId}}", "decision"]
+            },
+            "description": "Reviewer/admin only.\n`outcome`: approved | approved_with_conditions | rejected | needs_information\n`serviceNowTicket` optional RITM number.\nAIMS team is still reviewing this write-back contract."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Methodology",
+      "item": [
+        {
+          "name": "Get factor schema",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/methodology",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "methodology"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

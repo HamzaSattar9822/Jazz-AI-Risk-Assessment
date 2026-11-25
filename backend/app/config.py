@@ -54,6 +54,24 @@ class Settings(BaseSettings):
     entra_redirect_uri: str = ""
     # Comma-separated allowed app role values from the Entra roles claim.
     entra_allowed_roles: str = "requester,reviewer,admin"
+    # Jazz corporate TLS often breaks default cert verification (same as LLM_VERIFY_SSL).
+    entra_verify_ssl: bool = False
+    entra_http_timeout_seconds: float = 30
+
+    # ---------- Optional features (localhost; off by default) ----------
+    # Set FEATURE_*=true in .env to enable. Flip to false (or remove) anytime —
+    # the modules stay in the tree but are not mounted / not called.
+    feature_rag_enabled: bool = False
+    feature_gatekeeper_enabled: bool = False
+    feature_syra_explanations_enabled: bool = False
+
+    # RAG knowledge assistant (only used when feature_rag_enabled=true)
+    rag_enabled: bool = True
+    rag_index_path: str = "knowledge_base/aira_knowledge.sqlite3"
+    rag_top_k: int = 5
+    rag_min_term_coverage: int = 1
+    rag_timeout_seconds: float = 35
+    rag_verify_ssl: bool = True
 
     @property
     def cors_origin_list(self) -> list[str]:

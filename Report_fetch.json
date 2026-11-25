@@ -1,0 +1,36 @@
+{
+  "referenceId": "AIRA-123315-03350",
+  "aiSystem": {
+    "name": "AI-Powered Customer Support Assistant",
+    "businessOwner": {
+      "name": "Ahmed Khan",
+      "email": "ahmed.khan@example.com"
+    },
+    "businessUnit": "Technology"
+  },
+  "requestor": {
+    "email": "nabiha.shahid@jazz.com.pk"
+  },
+  "screening": {
+    "data": "Yes",
+    "decision": "Yes",
+    "action": "Yes"
+  },
+  "riskAssessment": {
+    "residualRiskScore": 72,
+    "severity": "High",
+    "tier": "Tier 3",
+    "baseApprovalLevel": "HoD"
+  },
+  "raiAssessment": {
+    "validationStatus": "Yes",
+    "assessedBy": "rai.validator@example.com",
+    "assessedAt": "2026-10-20T09:00:00Z"
+  },
+  "assessmentUrl": "https://aims.example.com/submissions/AIRA-20261021-00001",
+  "report": {
+    "fileName": "SYRA_Final_Approval_Report.pdf",
+    "contentType": "application/pdf",
+    "contentBase64": "<COMPLETE_BASE64_ENCODED_PDF_CONTENT>"
+  }
+}

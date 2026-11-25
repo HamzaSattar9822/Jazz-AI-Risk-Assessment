@@ -1,0 +1,103 @@
+{
+  "info": {
+    "_postman_id": "syra-api-decision-writeback",
+    "name": "SYRA API — ServiceNow Decision Write-back",
+    "description": "APIs for ServiceNow/AIMS to send the **final decision** (Approved / Rejected / etc.) into SYRA, with ticket number and comments.\n\n**Purpose:** After a decision is made in ServiceNow, post it back to SYRA for that use-case reference.\n\n**Flow**\n1. `POST /auth/login` → get `accessToken` (this unblocks authentication)\n2. `POST /submissions/{{referenceId}}/decision` → send outcome + RITM + notes\n\n**Live base URL:** https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk\n\n**Auth (reviewer — required for decision):**\n- email: `rahim.qureshi@jazz.example`\n- password: `JazzDemo-2026`\n\n**outcome values:** `approved` | `approved_with_conditions` | `rejected` | `needs_information`\n\n**Note:** SYRA only accepts a decision after the request has been **scored** by RAIO. If you get `422 Score the request before recording a decision`, the reference exists but is not scored yet — use a scored `referenceId` or ask RAIO to score it first.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "referenceId",
+      "value": "SYRA-20261117-K3GQV"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login (required for auth)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Returns accessToken', function () {",
+              "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+              "});",
+              "if (json.accessToken) {",
+              "  pm.collectionVariables.set('accessToken', json.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"rahim.qureshi@jazz.example\",\n  \"password\": \"JazzDemo-2026\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "auth", "login"]
+        },
+        "description": "Solves the auth blocker. Returns JWT `accessToken`. Use it as:\n`Authorization: Bearer {{accessToken}}`\n\nMust be a **reviewer** (or admin) account — requesters cannot post decisions."
+      },
+      "response": []
+    },
+    {
+      "name": "2. Record decision (ServiceNow → SYRA)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Not unauthorized', function () {",
+              "  pm.expect(pm.response.code).to.not.eql(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"outcome\": \"approved\",\n  \"conditions\": \"\",\n  \"notes\": \"Approved in ServiceNow. Privacy review completed.\",\n  \"serviceNowTicket\": \"RITM0123456\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/submissions/{{referenceId}}/decision",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "submissions", "{{referenceId}}", "decision"]
+        },
+        "description": "Main write-back API.\n\n**Path:** `POST /api/v1/submissions/{referenceId}/decision`\n\n**Body fields**\n- `outcome` (required): `approved` | `approved_with_conditions` | `rejected` | `needs_information`\n- `notes` (optional): comments from ServiceNow\n- `conditions` (required if outcome is `approved_with_conditions`)\n- `serviceNowTicket` (optional): e.g. `RITM0123456`\n\n**Rejected example body:**\n```json\n{\n  \"outcome\": \"rejected\",\n  \"conditions\": \"\",\n  \"notes\": \"Rejected due to insufficient human oversight.\",\n  \"serviceNowTicket\": \"RITM0123456\"\n}\n```"
+      },
+      "response": []
+    }
+  ]
+}

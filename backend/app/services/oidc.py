@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import ssl
 from typing import Any
 from urllib.parse import urlencode
 
@@ -53,6 +54,39 @@ def _authority(settings: Settings) -> str:
 
 def _metadata_url(settings: Settings) -> str:
     return f"{_authority(settings)}/.well-known/openid-configuration"
+
+
+def _entra_ssl_context(settings: Settings) -> ssl.SSLContext | bool:
+    """Match Jazz LLM TLS behaviour: optional verify bypass for corporate MITM."""
+    if settings.entra_verify_ssl:
+        return True
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def _http_client(settings: Settings, timeout: float | None = None) -> httpx.Client:
+    return httpx.Client(
+        timeout=timeout or settings.entra_http_timeout_seconds,
+        verify=_entra_ssl_context(settings),
+        follow_redirects=True,
+        trust_env=True,  # honour HTTPS_PROXY if platform injects one
+    )
+
+
+def _fallback_metadata(settings: Settings) -> dict[str, str]:
+    """Well-known Entra v2 endpoints when discovery document cannot be fetched."""
+    tenant = settings.entra_tenant_id
+    return {
+        "issuer": _authority(settings),
+        "token_endpoint": (
+            f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
+        ),
+        "jwks_uri": (
+            f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys"
+        ),
+    }
 
 
 def normalize_roles(raw: Any, allowed: set[str]) -> list[str]:
@@ -141,17 +175,32 @@ def verify_oidc_state(settings: Settings, state: str) -> None:
 
 def _load_metadata(settings: Settings) -> dict:
     try:
-        with httpx.Client(timeout=20.0) as client:
+        with _http_client(settings) as client:
             response = client.get(_metadata_url(settings))
             response.raise_for_status()
-            return response.json()
+            data = response.json()
+            if data.get("token_endpoint") and data.get("jwks_uri"):
+                return data
+            logger.warning("Entra metadata missing required fields; using fallback endpoints")
+            return _fallback_metadata(settings)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("Failed to load Entra metadata: %s", exc)
-        raise OidcError("Could not reach Entra ID metadata endpoint.", 502) from exc
+        # Discovery failed (TLS/proxy/egress). Fall back to fixed Entra v2 URLs so
+        # token exchange can still proceed if the same host is reachable for POST.
+        logger.warning(
+            "Failed to load Entra metadata (%s: %s); using fallback endpoints",
+            type(exc).__name__,
+            exc,
+        )
+        return _fallback_metadata(settings)
 
 
 def _decode_token(token: str, settings: Settings, jwks_uri: str, issuer: str) -> dict:
-    jwks = PyJWKClient(jwks_uri)
+    ssl_opt = _entra_ssl_context(settings)
+    jwks = PyJWKClient(
+        jwks_uri,
+        timeout=int(settings.entra_http_timeout_seconds),
+        ssl_context=ssl_opt if isinstance(ssl_opt, ssl.SSLContext) else None,
+    )
     key = jwks.get_signing_key_from_jwt(token)
     # Entra may issue either v1 or v2 issuer forms depending on token version.
     issuers = {
@@ -189,10 +238,15 @@ def exchange_code(settings: Settings, code: str) -> dict[str, Any]:
         "scope": "openid profile email offline_access",
     }
     try:
-        with httpx.Client(timeout=30.0) as client:
+        with _http_client(settings) as client:
             response = client.post(token_endpoint, data=data)
     except Exception as exc:  # noqa: BLE001
-        raise OidcError("Token exchange with Entra ID failed.", 502) from exc
+        logger.warning("Entra token exchange transport error: %s: %s", type(exc).__name__, exc)
+        raise OidcError(
+            "Token exchange with Entra ID failed "
+            "(outbound HTTPS to login.microsoftonline.com blocked or unreachable).",
+            502,
+        ) from exc
     if response.status_code >= 400:
         detail = response.text[:240]
         raise OidcError(f"Entra token exchange failed ({response.status_code}): {detail}", 401)

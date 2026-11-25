@@ -30,34 +30,53 @@ Password for all demo users: `JazzDemo-2026`
 
 ## Architecture
 
+Live deployment: OpenShift project `ai-risk` on `ocpv2`  
+URL: `https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk/`  
+User-facing product name: **SYRA** · Official scoring methodology: **AIRA-DDA-1.0**
+
 ```mermaid
 flowchart TB
-  subgraph Clients
-    Portal["Intake portal<br/>HTML / chat + live form"]
-    SN["PeopleHub / ServiceNow<br/>(future integration)"]
-    Docs["OpenAPI /docs"]
+  subgraph Clients["Clients"]
+    Portal["SYRA portal<br/>SYRA_Frontend.html"]
+    AIMS["AIMS / ServiceNow<br/>PeopleHub"]
+    Browser["Browser SSO"]
   end
 
-  subgraph Render["Hosted service (Render)"]
-    API["FastAPI app<br/>/ · /api/v1 · /health"]
-    Engine["AIRA-DDA-1.0<br/>deterministic risk engine"]
-    Auth["JWT auth<br/>requester / reviewer"]
-    DB[(SQLite demo DB<br/>/tmp — ephemeral)]
+  subgraph IdP["Identity"]
+    Entra["Microsoft Entra ID<br/>OIDC + app roles"]
   end
 
-  subgraph External["Optional integrations"]
-    LLM["Jazz AIOps Gemma<br/>intake extraction"]
-    Mail["Outlook SMTP / Graph<br/>notifications"]
+  subgraph OCP["OpenShift ai-risk / ocpv2"]
+    Route["Route TLS edge<br/>gzip + keep-alive"]
+    Pod["SYRA FastAPI pod<br/>1 replica"]
+    Auth["Auth<br/>JWT cookie + Bearer<br/>demo login or Entra"]
+    Intake["Intake services<br/>sessions / chat / slots"]
+    Engine["AIRA-DDA-1.0 engine<br/>deterministic scoring"]
+    Sub["Submissions<br/>assess / decide / report"]
+    Secrets["Secret aira-secrets<br/>JWT / LLM / Entra"]
+    DB[(SQLite<br/>/tmp today · PVC /data)]
   end
 
-  Portal -->|same-origin /api/v1| API
-  SN -.->|REST submit / assess / decide| API
-  Docs --> API
-  API --> Auth
-  API --> Engine
-  API --> DB
-  API -->|extract slots| LLM
-  API -->|submit / decision notices| Mail
+  subgraph Ext["External platforms"]
+    Qwen["Jazz AIOps Qwen meter<br/>qwen38-27b extraction only"]
+    Mail["Mail Graph or SMTP<br/>log provider in cluster"]
+  end
+
+  Portal -->|same-origin /api/v1| Route
+  AIMS -->|GET submissions inbound JSON<br/>incl. report.contentBase64| Route
+  AIMS -.->|POST decision + serviceNowTicket<br/>under review| Route
+  Browser --> Entra
+  Entra -->|OIDC callback| Route
+  Route --> Pod
+  Pod --> Auth
+  Pod --> Intake
+  Pod --> Engine
+  Pod --> Sub
+  Pod --> DB
+  Pod --> Secrets
+  Intake -->|extract / chat assist| Qwen
+  Pod -->|notices when enabled| Mail
+  Engine -.->|LLM never sets official score| Qwen
 ```
 
 ### Request lifecycle
@@ -65,34 +84,46 @@ flowchart TB
 ```mermaid
 sequenceDiagram
   participant U as Requester
-  participant P as Portal
-  participant A as API
-  participant L as LLM optional
-  participant R as Reviewer
+  participant P as SYRA portal
+  participant A as FastAPI
+  participant E as Entra ID
+  participant L as Qwen meter
+  participant R as RAIO reviewer
+  participant S as AIMS / ServiceNow
 
+  U->>P: Open portal
+  alt Entra SSO
+    P->>A: OIDC login
+    A->>E: Authorize
+    E-->>A: Callback + roles
+  else Demo password
+    P->>A: POST /auth/login
+  end
   U->>P: Describe AI use case
-  P->>A: Login + extract / chat updates
-  A->>L: Structured field extraction
-  L-->>A: Candidate slot values
-  A-->>P: Live form + early flags + routing
-  U->>P: Confirm / correct / submit
-  A->>A: Completeness + duplicate check ≥90%
+  P->>A: Create session / chat
+  A->>L: Field extraction assist
+  L-->>A: Candidate slots
+  A-->>P: Live form + flags + routing
+  U->>P: Confirm / answer / submit
+  A->>A: Completeness + duplicate check
   A-->>U: Reference SYRA-YYYYMMDD-XXXXX
-  R->>A: Assessment scores 1–5
-  A->>A: Residual risk, tier, approval level
-  R->>A: Final decision
-  A-->>U: Decision notice
+  R->>A: Assessment scores 1-5
+  A->>A: Residual risk / tier / approval
+  R->>A: Final decision + optional RITM
+  S->>A: GET /submissions/referenceId
+  A-->>S: Assessment JSON + Base64 PDF report
 ```
 
 ### High-level components
 
 | Layer | Responsibility |
 | --- | --- |
-| **Portal** (`Ai_risk_assessment_icon_toggle.html`) | Conversational intake, live summary panel, indicative PDF, submit |
-| **API** (`backend/app`) | Auth, sessions, submissions, assessment, decision, mail probes |
-| **Intake** | Slot catalog, keyword + LLM extraction, duplicate similarity |
-| **Methodology** | Official AIRA-DDA-1.0 scoring (LLM never sets the official score) |
-| **Mail** | Graph / SMTP / log providers for requester + governance notices |
+| **Portal** (`SYRA_Frontend.html`) | Conversational intake, live form, Microsoft sign-in / sign-out, submit |
+| **API** (`backend/app`) | Auth (demo + Entra OIDC), sessions, submissions, assessment, decision, health |
+| **Intake** | Slot catalog, keyword + Qwen extraction, duplicate similarity ≥ 90% |
+| **Methodology** | Official **AIRA-DDA-1.0** scoring (LLM never sets the official score) |
+| **Integrations** | AIMS inbound fetch (JSON + `report.contentBase64`); decision write-back fields; mail providers |
+| **Platform** | OpenShift Route → Service → Deployment; SQLite; `aira-secrets` |
 
 ---
 
