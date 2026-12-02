@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     # Meter gateway requires a Jazz bearer token.
     llm_require_api_key: bool = True
     cors_origins: str = (
+        "http://localhost:8000,http://127.0.0.1:8000,"
         "http://localhost:8080,http://127.0.0.1:8080,http://10.124.50.231:8080"
     )
     duplicate_threshold: int = 90

@@ -1,0 +1,659 @@
+{
+  "version": "AIRA-Step3-V1.1",
+  "methodologyTarget": "AIRA-DDA-3.0",
+  "questions": [
+    {
+      "id": "C1",
+      "kind": "multi",
+      "type": "Core",
+      "card": "AI use",
+      "question": "What will the AI do?",
+      "questionHelp": "Choose the tasks the AI is expected to perform. Include actions it can take directly, not just its intended use.",
+      "answerHelp": "Drafts: content for a person to use. Advice: suggestions, not final decisions. Decisions: approves, rejects or determines outcomes. Changes: updates records, transactions or system settings. Not sure: confirm with the solution owner.",
+      "showWhen": "Always",
+      "captureLimitation": "Data / Decision / Action context; confirms AI role \u2014 No score inferred",
+      "options": [
+        [
+          "draft",
+          "Create drafts or summaries"
+        ],
+        [
+          "advise",
+          "Give advice or recommendations"
+        ],
+        [
+          "decide",
+          "Make or approve decisions"
+        ],
+        [
+          "act",
+          "Change data or systems"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ],
+      "exclusive": [
+        "unknown"
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "multi",
+      "type": "Core",
+      "card": "Information",
+      "question": "What information will the AI use or produce?",
+      "questionHelp": "Include inputs, generated outputs and information stored in logs. Select every category the AI may see, create or infer.",
+      "answerHelp": "Public only: published non-personal material. Internal: non-public business content. Personal: identifiable people. Financial: billing/payment data. Restricted: CNIC, CDR or location records. Secrets: credentials/tokens. Critical telecom: essential network or service data. Not sure: classification unconfirmed.",
+      "showWhen": "Always",
+      "captureLimitation": "Data types, personal information, restricted records, financial data, credentials, critical telecom \u2014 Select no-personal condition only when public-only explicitly confirmed",
+      "options": [
+        [
+          "public",
+          "Approved public, non-personal information only"
+        ],
+        [
+          "internal",
+          "Internal business information"
+        ],
+        [
+          "personal",
+          "Customer or employee personal information"
+        ],
+        [
+          "financial",
+          "Financial or payment information"
+        ],
+        [
+          "sensitive",
+          "CNIC, CDR, location or restricted records"
+        ],
+        [
+          "secrets",
+          "Passwords, API keys or secrets"
+        ],
+        [
+          "cti",
+          "Critical telecom information"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ],
+      "exclusive": [
+        "public",
+        "unknown"
+      ]
+    },
+    {
+      "id": "C3",
+      "kind": "single",
+      "type": "Core",
+      "card": "Access",
+      "question": "Who could use or trigger this AI?",
+      "questionHelp": "Identify who can start an AI request or cause it to act. Consider both direct users and connected systems.",
+      "answerHelp": "Named: limited approved staff. Multiple teams: wider internal access. Customers/partners: external permitted users. Public internet: potentially accessible without being on JazzWorld's internal network. Not sure: access audience not confirmed.",
+      "showWhen": "Always",
+      "captureLimitation": "Access/exposure; possible internet-facing indicator \u2014 Does not prove web/mobile/API architecture",
+      "options": [
+        [
+          "named",
+          "Named authorized employees"
+        ],
+        [
+          "broad",
+          "Multiple internal teams"
+        ],
+        [
+          "customers",
+          "Customers or business partners"
+        ],
+        [
+          "public",
+          "Anyone on the public internet"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ]
+    },
+    {
+      "id": "C4",
+      "kind": "multi",
+      "type": "Core",
+      "card": "Consequences",
+      "question": "Who or what could be affected if the AI is wrong?",
+      "questionHelp": "Consider a realistic serious error, unfair output or unintended action, even if the AI is meant to support rather than replace a person.",
+      "answerHelp": "Internal only: no credible wider effect. Customers: service or account outcomes. Employees: workplace outcomes. Disadvantaged people: greater difficulty avoiding or correcting harm. Money/eligibility: charges or access decisions. Essential services: telecom disruption. Not sure: impact unclear.",
+      "showWhen": "Always",
+      "captureLimitation": "Impacted people, services and decision context \u2014 Does not set consequence severity or population scale",
+      "options": [
+        [
+          "internal",
+          "Internal work only"
+        ],
+        [
+          "customers",
+          "Customers or customer services"
+        ],
+        [
+          "employees",
+          "Employees"
+        ],
+        [
+          "vulnerable",
+          "People who may be particularly disadvantaged"
+        ],
+        [
+          "money",
+          "Payments, pricing or eligibility"
+        ],
+        [
+          "essential",
+          "Essential telecom services or critical operations"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ],
+      "exclusive": [
+        "internal",
+        "unknown"
+      ]
+    },
+    {
+      "id": "C5",
+      "kind": "single",
+      "type": "Core",
+      "card": "Human control",
+      "question": "What can the AI do before a person approves it?",
+      "questionHelp": "Describe the AI's actual authority before someone can check its work, rather than what users are expected to do.",
+      "answerHelp": "Drafts: no live decision or change. Recommendations: human decides whether to act. After approval: a person authorizes the specific change first. Without approval: AI can make the outcome effective itself. Not sure: approval timing is unknown.",
+      "showWhen": "Always",
+      "captureLimitation": "Decision and action autonomy; review timing indicator \u2014 Control effectiveness still self-attested separately",
+      "options": [
+        [
+          "draft",
+          "Create drafts only"
+        ],
+        [
+          "advice",
+          "Recommend actions for human approval"
+        ],
+        [
+          "approval",
+          "Change records or systems only after approval"
+        ],
+        [
+          "autonomous",
+          "Make decisions or changes without prior approval"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ]
+    },
+    {
+      "id": "C6",
+      "kind": "composite",
+      "type": "Core",
+      "card": "Provider & location",
+      "question": "Who builds or hosts the AI, and where can its information go?",
+      "questionHelp": "Identify who develops, operates or supports the AI and whether prompts, outputs, logs, backups or support access may involve another country.",
+      "answerHelp": "Build: who creates the solution. Host/operate: who runs it. External AI: third-party model or service. Pakistan only: all relevant processing and remote access remain local. Outside Pakistan: any overseas processing, storage or support. Not sure: location not confirmed.",
+      "showWhen": "Always",
+      "captureLimitation": "Hosting, vendor roles, cross-border processing \u2014 Hosting location alone never proves data residency",
+      "groups": [
+        {
+          "key": "roles",
+          "label": "Development and hosting \u00b7 Select all that apply",
+          "kind": "multi",
+          "exclusive": [
+            "unknown"
+          ],
+          "options": [
+            [
+              "internalBuild",
+              "JazzWorld develops"
+            ],
+            [
+              "vendorBuild",
+              "External supplier develops"
+            ],
+            [
+              "internalHost",
+              "JazzWorld hosts or operates"
+            ],
+            [
+              "vendorHost",
+              "External supplier hosts or supports"
+            ],
+            [
+              "externalAI",
+              "External AI service used"
+            ],
+            [
+              "unknown",
+              "Not sure"
+            ]
+          ]
+        },
+        {
+          "key": "location",
+          "label": "Data processing and remote access location \u00b7 Choose one",
+          "kind": "single",
+          "options": [
+            [
+              "pakistan",
+              "Pakistan only"
+            ],
+            [
+              "overseas",
+              "Outside Pakistan"
+            ],
+            [
+              "unknown",
+              "Not sure"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C7",
+      "kind": "single",
+      "type": "Core",
+      "card": "Disruption",
+      "question": "If the AI fails, how difficult is it to continue the work?",
+      "questionHelp": "Think about what happens if the AI is unavailable or repeatedly wrong, including whether the work can continue manually or through another system.",
+      "answerHelp": "Minor: work continues normally. Temporary: fallback exists but causes delay. Significant: important work is disrupted. Critical: essential telecom or other critical operations may stop. Not sure: recovery impact unconfirmed.",
+      "showWhen": "Always",
+      "captureLimitation": "Operational dependency and recovery context \u2014 Specialist still rates risk impact",
+      "options": [
+        [
+          "minor",
+          "Minor inconvenience"
+        ],
+        [
+          "delayed",
+          "Temporary delay with an available alternative"
+        ],
+        [
+          "material",
+          "Significant business disruption"
+        ],
+        [
+          "critical",
+          "Critical service interruption"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ]
+    },
+    {
+      "id": "C8",
+      "kind": "single",
+      "type": "Core",
+      "card": "Restrictions",
+      "question": "Do you know of any legal, regulatory or JazzWorld policy restriction on this AI use?",
+      "questionHelp": "Flag any known concern about using this AI, its information or its outputs under applicable rules, contracts or internal policies.",
+      "answerHelp": "No known restriction: you are unaware of a concern, not formally clearing the use. May apply: a possible restriction needs review. Not sure: legal or policy applicability has not been checked.",
+      "showWhen": "Always",
+      "captureLimitation": "Known restriction / legal hold; triggers review \u2014 Requester view is not a legal determination",
+      "options": [
+        [
+          "no",
+          "No known restriction"
+        ],
+        [
+          "yes",
+          "A restriction may apply"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ]
+    },
+    {
+      "id": "F1",
+      "kind": "single",
+      "type": "Conditional",
+      "card": "Personal inference",
+      "question": "Could the AI identify people or infer personal details by combining information?",
+      "questionHelp": "Consider whether AI can recognize an individual or predict personal characteristics even when one input alone does not identify them.",
+      "answerHelp": "Yes: AI can link records to a person or infer details about them. No: neither identification nor personal inference is possible for this use. Not sure: ask the data or solution owner.",
+      "showWhen": "C2 contains personal or restricted data",
+      "captureLimitation": "Profiling/inference detail \u2014 No follow-up if absence of all personal data is confirmed",
+      "options": [
+        [
+          "yes",
+          "Yes"
+        ],
+        [
+          "no",
+          "No"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ]
+    },
+    {
+      "id": "F2",
+      "kind": "composite",
+      "type": "Conditional",
+      "card": "External provider",
+      "question": "Will an outside AI provider receive information or logs, and is it approved for this use?",
+      "questionHelp": "Check separately whether an external provider can receive or access information and whether its intended use has been authorized.",
+      "answerHelp": "Access Yes: provider can see prompts, uploads, outputs, logs or support data. Access No: no such access. Approved: provider and intended use are authorized; a vendor contract alone is insufficient. Not approved/Not sure: do not assume permission.",
+      "showWhen": "C6 indicates external supplier/service",
+      "captureLimitation": "External AI data transfer and approval facts \u2014 Do not assume an approved provider cannot access data",
+      "groups": [
+        {
+          "key": "access",
+          "label": "External provider access \u00b7 Choose one",
+          "kind": "single",
+          "options": [
+            [
+              "yes",
+              "Yes"
+            ],
+            [
+              "no",
+              "No"
+            ],
+            [
+              "unknown",
+              "Not sure"
+            ]
+          ]
+        },
+        {
+          "key": "approved",
+          "label": "Provider approval for this use \u00b7 Choose one",
+          "kind": "single",
+          "options": [
+            [
+              "yes",
+              "Approved"
+            ],
+            [
+              "no",
+              "Not approved"
+            ],
+            [
+              "unknown",
+              "Not sure"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F3",
+      "kind": "single",
+      "type": "Conditional",
+      "card": "Overseas access",
+      "question": "Which countries may process, store or remotely access AI data or logs?",
+      "questionHelp": "Consider every location involved in model requests, storage, backups and remote technical support\u2014not only where the main application runs.",
+      "answerHelp": "Pakistan only: processing, storage and access remain in Pakistan. Outside Pakistan: any overseas data handling or remote access; name the country. Not sure: location must be confirmed. Local hosting alone does not prove Pakistan-only processing.",
+      "showWhen": "C6 does not confirm Pakistan-only scope",
+      "captureLimitation": "Overseas access; sovereignty detail \u2014 Cross-border remains separately captured from hosting",
+      "options": [
+        [
+          "pakistan",
+          "Pakistan only"
+        ],
+        [
+          "overseas",
+          "Outside Pakistan (specify country/countries)"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ]
+    },
+    {
+      "id": "F4",
+      "kind": "single",
+      "type": "Conditional",
+      "card": "Reach",
+      "question": "About how many people or records could a significant AI error affect?",
+      "questionHelp": "Estimate the maximum realistic number affected before an error is detected and corrected, rather than the AI's total lifetime users.",
+      "answerHelp": "Very few: isolated cases. Small group: limited team or set of records. Many: substantial group across a service or business area. Large-scale: mass customer or organization-wide effect. Not sure: estimate needs confirmation.",
+      "showWhen": "C4 identifies individuals, customer or essential-service effects",
+      "captureLimitation": "Population and scale exposure context \u2014 AIRA exact level requires confirmation against scale",
+      "options": [
+        [
+          "few",
+          "Very few"
+        ],
+        [
+          "small",
+          "One team or small group"
+        ],
+        [
+          "many",
+          "Many customers, employees or records"
+        ],
+        [
+          "mass",
+          "Large-scale or organization-wide"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ]
+    },
+    {
+      "id": "F5",
+      "kind": "single",
+      "type": "Conditional",
+      "card": "Decision review",
+      "question": "Before an important AI decision affects someone, can a person approve or stop it?",
+      "questionHelp": "Focus on whether a person can intervene before a consequential outcome takes effect, such as an eligibility, account or employee decision.",
+      "answerHelp": "Before: a person can approve or block the specific outcome. Afterwards: the outcome happens first and may later be corrected. None: no practical human ability to intervene. Not sure: review process unconfirmed.",
+      "showWhen": "C1, C4 or C5 indicates consequential decision",
+      "captureLimitation": "Prior approval, human intervention, automatic decision flags \u2014 Avoid double-crediting oversight as inherent exposure and control",
+      "options": [
+        [
+          "prior",
+          "Yes, before it takes effect"
+        ],
+        [
+          "later",
+          "Only review or correct it afterwards"
+        ],
+        [
+          "none",
+          "No meaningful human intervention"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ]
+    },
+    {
+      "id": "F6",
+      "kind": "multi",
+      "type": "Conditional",
+      "card": "Automated changes",
+      "question": "Can AI make payments, change customer accounts or modify systems without prior approval?",
+      "questionHelp": "Identify actions the AI is technically allowed to perform on its own, even if those actions are not expected to occur frequently.",
+      "answerHelp": "Payments/accounts: moves money or changes customer status. Privileged: alters protected settings or critical systems. Other changes: updates business records. None: every such action needs prior approval. Not sure: permissions unclear.",
+      "showWhen": "C1 or C5 indicates system changes",
+      "captureLimitation": "Payment/account changes, privileged actions \u2014 Risk tier floors still need their defined conditions",
+      "options": [
+        [
+          "pay",
+          "Payments or customer account changes"
+        ],
+        [
+          "privileged",
+          "Critical or privileged system changes"
+        ],
+        [
+          "system",
+          "Other system or record changes"
+        ],
+        [
+          "none",
+          "None without prior approval"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ],
+      "exclusive": [
+        "none",
+        "unknown"
+      ]
+    },
+    {
+      "id": "F7",
+      "kind": "composite",
+      "type": "Conditional",
+      "card": "Access channels",
+      "question": "How will users or systems reach the AI?",
+      "questionHelp": "Select every access channel used by employees, customers, partners or connected applications; also indicate whether it is reachable from the public internet.",
+      "answerHelp": "Website: browser interface. Mobile: phone/tablet app. API: another system sends requests. Internal only: access restricted to internal tools. Internet-facing Yes: reachable from outside the internal network; a private website/API can still be No.",
+      "showWhen": "C3 indicates customers, broad access or public internet",
+      "captureLimitation": "Web/mobile/API and internet-facing security facts \u2014 Internal web/API details may need specialist confirmation if skipped",
+      "groups": [
+        {
+          "key": "channels",
+          "label": "Access channels \u00b7 Select all that apply",
+          "kind": "multi",
+          "exclusive": [
+            "internal",
+            "unknown"
+          ],
+          "options": [
+            [
+              "web",
+              "Website or web portal"
+            ],
+            [
+              "mobile",
+              "Mobile application"
+            ],
+            [
+              "api",
+              "API or system integration"
+            ],
+            [
+              "internal",
+              "Internal tool only"
+            ],
+            [
+              "unknown",
+              "Not sure"
+            ]
+          ]
+        },
+        {
+          "key": "internet",
+          "label": "Accessible from the public internet \u00b7 Choose one",
+          "kind": "single",
+          "options": [
+            [
+              "yes",
+              "Yes"
+            ],
+            [
+              "no",
+              "No"
+            ],
+            [
+              "unknown",
+              "Not sure"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F8",
+      "kind": "multi",
+      "type": "Conditional",
+      "card": "Privileged access",
+      "question": "Will anyone need a VPN, third-party network link or remote administrator access?",
+      "questionHelp": "Consider connections and elevated permissions required by vendors, support teams or administrators to build, operate or maintain the AI.",
+      "answerHelp": "VPN/network: supplier connects to JazzWorld infrastructure. Remote admin: can configure systems or manage privileged settings. Neither: no such access is required. Not sure: ask the technology or Cybersecurity owner.",
+      "showWhen": "C6 supplier involvement, C5 automation or F7 API",
+      "captureLimitation": "External network and privileged access \u2014 Do not infer authentication strength from access pattern",
+      "options": [
+        [
+          "vpn",
+          "Vendor VPN or third-party network connection"
+        ],
+        [
+          "admin",
+          "Remote administrator or privileged access"
+        ],
+        [
+          "neither",
+          "Neither"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ],
+      "exclusive": [
+        "neither",
+        "unknown"
+      ]
+    },
+    {
+      "id": "F9",
+      "kind": "multi",
+      "type": "Conditional",
+      "card": "Storage and recovery",
+      "question": "Will the AI store information or logs, share an environment, or require recovery?",
+      "questionHelp": "Think about stored records or AI logs, shared cloud or supplier environments, and what must be restored after a failure.",
+      "answerHelp": "Stored: data or logs persist after use. Shared: infrastructure serves multiple users or organizations. Recovery: information/service must be restored after failure. None: none is known to apply, not a waiver of required controls. Not sure: technical confirmation needed.",
+      "showWhen": "C7 material dependency, C2 sensitive data or C6 supplier",
+      "captureLimitation": "Storage, multi-tenant and backup needs \u2014 No does not remove mandatory security baseline controls",
+      "options": [
+        [
+          "stored",
+          "Database or stored information/logs"
+        ],
+        [
+          "shared",
+          "Shared or multi-tenant environment"
+        ],
+        [
+          "backup",
+          "Backup or recovery required"
+        ],
+        [
+          "none",
+          "None of these"
+        ],
+        [
+          "unknown",
+          "Not sure"
+        ]
+      ],
+      "exclusive": [
+        "none",
+        "unknown"
+      ]
+    }
+  ]
+}

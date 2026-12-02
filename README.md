@@ -18,11 +18,13 @@ Designed for integration with Jazz **PeopleHub / ServiceNow**, with a clear API 
 
 ### Demo accounts
 
-Password for all demo users: `JazzDemo-2026`
+Admin password: `RAI-jazz` · other demo users: `JazzDemo-2026`
 
 | Email | Role |
 | --- | --- |
+| `Admin` / `admin@jazz.example` | Admin |
 | `ayesha.khan@jazz.example` | Requester |
+| `fatima.ali@jazz.example` | Requester |
 | `rahim.qureshi@jazz.example` | RAIO reviewer |
 | `sana.malik@jazz.example` | Governance & Compliance |
 

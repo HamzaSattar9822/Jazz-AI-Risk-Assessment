@@ -1,0 +1,41 @@
+flowchart LR
+  subgraph Internal["JazzWorld internal network"]
+    Users["Employees / RAIO<br/>Browser"]
+    Entra["Microsoft Entra ID<br/>OIDC SSO"]
+    subgraph OCP["OpenShift · AI Risk project"]
+      Route["TLS Route<br/>Internal application URL<br/>HTTPS → API service"]
+      Pod["SYRA / AIMS application<br/>Portal + API same origin"]
+      Auth["Auth<br/>JWT · demo or Entra roles"]
+      Intake["Intake<br/>Syra sessions / slots"]
+      Engine["Risk engine<br/>AIRA methodology · deterministic"]
+      Data[("Database<br/>Submissions · optional knowledge index")]
+      Secrets["Platform secrets<br/>JWT / LLM / Entra"]
+    end
+  end
+
+  subgraph AIOps["Jazz AIOps"]
+    Qwen["Enterprise LLM meter<br/>Intake assist only"]
+  end
+
+  subgraph Edge["Internet edge · planned for ServiceNow"]
+    WAF["WAF<br/>Selected APIs only<br/>Allowlisted source IPs"]
+  end
+
+  SN["ServiceNow cloud<br/>RITM / decision write-back<br/>Not the scoring UI"]
+
+  Users --> Route
+  Users -.-> Entra
+  Entra -->|OIDC callback| Route
+  Route --> Pod
+  Pod --> Auth
+  Pod --> Intake
+  Pod --> Engine
+  Pod --> Data
+  Pod --> Secrets
+  Intake -->|egress HTTPS| Qwen
+  Engine -.->|LLM never sets official score| Qwen
+  SN <-->|planned| WAF
+  WAF <-->|planned API path| Route
+
+  classDef note fill:#FFF8E7,stroke:#B08900,color:#5C4A00;
+  class WAF,SN note;

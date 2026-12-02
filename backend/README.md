@@ -17,15 +17,22 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
-Docs: http://127.0.0.1:8000/docs
+Docs: http://127.0.0.1:8000/docs  
+Main portal: http://127.0.0.1:8000/  
+Adaptive Step-3 intake (C1–C8 + F1–F9): http://127.0.0.1:8000/adaptive  
 
-Demo sign-in (password `JazzDemo-2026`):
+Adaptive APIs (auth required): `GET /api/v1/adaptive/questions`, `POST /api/v1/adaptive/evaluate`.  
+Evaluate returns branching, review signals, and a screening bridge — it does **not** invent a residual risk score.
 
-| Email | Role |
-| --- | --- |
-| ayesha.khan@jazz.example | Requester (Technology) |
-| rahim.qureshi@jazz.example | RAIO reviewer |
-| sana.malik@jazz.example | Governance & Compliance |
+Demo sign-in:
+
+| Username / email | Password | Role |
+| --- | --- | --- |
+| `Admin` or `admin@jazz.example` | `RAI-jazz` | Admin — submissions inbox |
+| `ayesha.khan@jazz.example` | `JazzDemo-2026` | Requester (Technology) |
+| `fatima.ali@jazz.example` | `JazzDemo-2026` | Requester (Technology) |
+| `rahim.qureshi@jazz.example` | `JazzDemo-2026` | RAIO reviewer |
+| `sana.malik@jazz.example` | `JazzDemo-2026` | Governance & Compliance |
 
 Change `JWT_SECRET` before any shared deployment. These accounts exist so the service can be tried locally.
 

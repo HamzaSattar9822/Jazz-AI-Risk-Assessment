@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JazzWorld · Adaptive AI Risk Questions</title>
+<style>
+:root{--red:#D3133A;--plum:#65064A;--wine:#8C0849;--ink:#20212A;--muted:#616772;--border:#E6E6EA;--wash:#F7F7F9;--soft:#FFF3F7;--blue:#EBF5FF;--green:#EAF8F0}
+*{box-sizing:border-box}body{margin:0;font:15px/1.53 system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:var(--ink);background:#fff}button,input{font:inherit}button{cursor:pointer}.topline{height:5px;background:linear-gradient(90deg,#62044C,#CB1339,#E72A2B)}.top{max-width:1140px;margin:auto;padding:23px 20px 10px;display:flex;gap:16px;align-items:center;justify-content:space-between}.logo{display:flex;gap:11px;align-items:center}.brand{width:46px;height:46px;border-radius:50%;background:linear-gradient(145deg,#E31A29,#630055);color:white;display:grid;place-items:center;font-size:23px;font-style:italic;font-weight:750}.brandname{font-size:13px;font-weight:800;letter-spacing:.6px}.subbrand{font-size:12px;color:var(--muted)}.smalltag{font-size:12px;color:#744365;background:#FBEFF6;padding:7px 11px;border-radius:30px;font-weight:750}.wrap{max-width:1140px;margin:auto;padding:14px 20px 70px}.intro{border-bottom:1px solid var(--border);padding:4px 0 21px}h1{font-size:clamp(25px,3.5vw,35px);line-height:1.14;letter-spacing:-.7px;margin:8px 0 10px}h2{font-size:18px;margin:0 0 10px}p{margin:0;color:var(--muted)}.intro p{max-width:820px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:19px 0 20px}.stat{border:1px solid var(--border);border-radius:14px;padding:15px 18px}.stat strong{font-size:27px;display:block;line-height:1.2;color:var(--plum)}.stat span{font-size:12px;color:var(--muted)}.progress{height:7px;border-radius:20px;overflow:hidden;background:#EFEFF2}.progress>div{height:100%;width:0;background:linear-gradient(90deg,var(--plum),var(--red));transition:width .2s}.actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:18px 0 21px}.btn{background:var(--plum);border:1px solid var(--plum);color:white;font-weight:700;padding:9px 15px;border-radius:9px;font-size:12px}.btn.alt{background:white;color:var(--plum)}.btn.light{background:var(--wash);color:var(--ink);border-color:var(--border)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:24px;align-items:start}.sectionbar{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:13px 0 10px}.sectionbar h2{margin:0}.sectionbar span{font-size:12px;color:var(--muted)}.question{border:1px solid var(--border);border-radius:13px;padding:18px 19px 15px;margin-bottom:11px;background:#fff}.question.follow{border-left:4px solid var(--plum);background:#FFFCFD}.qtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.qcode{font-size:11px;font-weight:800;color:var(--plum);letter-spacing:1px}.qcat{font-size:11px;color:var(--muted);padding:3px 8px;border-radius:20px;background:var(--wash)}.question h3{font-size:15px;line-height:1.4;margin:0 0 9px}.hint{font-size:12px;color:var(--muted);margin:0 0 10px}.choices{display:grid;gap:7px}.choice{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;cursor:pointer;background:white;font-size:13px}.choice:hover{border-color:#C8A2B9}.choice:has(input:checked){border-color:var(--plum);background:#FFF2F8}.choice input{accent-color:var(--plum);margin-top:3px;flex:0 0 auto}.small-group{margin-top:11px;padding-top:11px;border-top:1px solid var(--border)}.subquestion{font-weight:700;font-size:13px;margin:0 0 8px}.reason{margin-top:10px;font-size:11.5px;color:#78445C}.side{position:sticky;top:12px}.panel{border:1px solid var(--border);border-radius:14px;padding:17px;margin-bottom:12px}.panel h3{font-size:13px;margin:0 0 9px}.panel p,.panel li{font-size:12px;line-height:1.5}.panel ul{margin:7px 0 0;padding-left:17px}.panel li{margin:6px 0}.panel.soft{background:var(--soft);border-color:#F2D8E6}.panel.good{background:var(--green);border-color:#CAEED9}.note{font-size:11px;color:var(--muted);margin-top:9px}.skiprow{border-top:1px solid var(--border);padding:8px 0;font-size:12px}.skiprow:first-of-type{border-top:0}.skiprow b{color:var(--plum)}.review{border-top:1px solid var(--border);margin-top:20px;padding-top:20px}.review h2{margin-bottom:7px}.pill{display:inline-block;padding:5px 9px;background:var(--wash);border-radius:7px;color:#505562;margin:3px 4px 3px 0;font-size:11px}details{border:1px solid var(--border);border-radius:13px;padding:14px 17px;margin-top:13px}summary{cursor:pointer;font-size:13px;font-weight:750}.footer{padding-top:25px;font-size:11px;color:#82838B}.warning{border-left:3px solid #BE7626;padding-left:9px;color:#8D501A;margin-top:8px;font-size:12px}.empty{font-size:12px;color:var(--muted)}.pending{color:#B05D1C}.divider{height:1px;background:var(--border);margin:12px 0}.stack{display:flex;flex-wrap:wrap;gap:4px}.badge{font-size:10px;font-weight:800;letter-spacing:.3px;padding:3px 7px;border-radius:6px;background:#EEF0F5;color:#43434A}.badge.condition{background:#FBE9F2;color:var(--plum)}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.side{position:static;display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.side .panel{margin:0}}@media(max-width:560px){.top{align-items:flex-start}.smalltag{display:none}.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:23px}.side{display:block}.question{padding:14px}.wrap{padding-left:13px;padding-right:13px}}
+</style>
+<style>
+.question .question-help{font-size:12.5px;line-height:1.55;color:#646572;margin:2px 0 14px;max-width:860px}
+.question h3{font-size:16px;margin-bottom:6px}
+.question .answer-help{margin-top:12px;border-top:1px dashed #E8DCE4;padding-top:10px;color:#666776;font-size:11.7px;line-height:1.6}
+.answer-help strong{color:#70314E;font-weight:750}
+.question .choice{padding:10px 12px;align-items:center}
+.question .choice span{line-height:1.45}
+.question .country-wrap{margin-top:10px;border:1px solid #E6E6EA;background:#fff;padding:12px;border-radius:9px}
+.country-wrap label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}
+.country-wrap input{width:100%;max-width:420px;outline-offset:3px;border:1px solid #CFCFD5;border-radius:7px;padding:10px 11px;font-size:13px}
+.question .small-group{margin-top:12px;padding-top:12px}
+.question .subquestion{font-size:12px;color:#3B3C43}
+.question .reason{font-size:11px;color:#764365}
+.question .qtop{margin-bottom:10px}
+.question:focus-within{box-shadow:0 0 0 2px #F4DAE8}
+.panel.good p{color:#347554}
+@media print {.actions{display:none}.side{position:static}.choice{break-inside:avoid}.question{break-inside:avoid}.progress{display:none}}
+</style>
+<style>
+#authGate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(32,33,42,.55);padding:20px}
+#authGate[hidden]{display:none!important}
+#authGate .auth-card{width:min(420px,100%);background:#fff;border-radius:16px;padding:28px 26px;border:1px solid #E6E6EA;box-shadow:0 18px 50px rgba(32,33,42,.18)}
+#authGate .auth-brand{font-size:12px;font-weight:800;letter-spacing:.8px;color:#65064A;margin-bottom:8px}
+#authGate h1{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}
+#authGate .auth-lead{font-size:13px;color:#616772;margin:0 0 16px}
+#authGate label{display:block;font-size:12px;font-weight:700;margin:0 0 6px}
+#authGate input{width:100%;border:1px solid #CFCFD5;border-radius:9px;padding:11px 12px;margin-bottom:12px;font:inherit}
+#authGate .auth-error{color:#B42318;font-size:12px;min-height:18px;margin:0 0 8px}
+#authGate .btn{width:100%;background:#65064A;color:#fff;border:0;border-radius:9px;padding:11px;font-weight:700}
+.sessionbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:#616772}
+.sessionbar a{color:#65064A;font-weight:700;text-decoration:none}
+.sessionbar .who{font-weight:700;color:#20212A}
+.bridge{border:1px solid #E6E6EA;border-radius:14px;padding:14px 16px;margin:16px 0;background:#F7F7F9;font-size:12px}
+.bridge b{color:#65064A}
+.bridge code{font-size:11px;background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #E6E6EA}
+</style>
+</head>
+<body><div class="topline"></div>
+<div id="authGate"><div class="auth-card"><div class="auth-brand">SYRA · JazzWorld</div><h1>Sign in to continue</h1><p class="auth-lead">Demo: ayesha.khan@jazz.example · JazzDemo-2026</p><p class="auth-error" id="authError"></p><form id="authForm"><label for="email">Email</label><input id="email" type="email" required value="ayesha.khan@jazz.example"><label for="password">Password</label><input id="password" type="password" required value="JazzDemo-2026"><button class="btn" type="submit">Sign in</button></form></div></div>
+<header class="top"><div class="logo"><div class="brand">jw</div><div><div class="brandname">JAZZWORLD</div><div class="subbrand">Responsible AI Office</div></div></div><div class="sessionbar"><span class="smalltag">AIRA–DDA 3.0 · Adaptive intake</span><span id="who" class="who"></span><a href="/">Main SYRA portal</a><a href="/docs" target="_blank" rel="noreferrer">API docs</a><button class="btn light" type="button" id="signOut" style="display:none">Sign out</button></div></header>
+<main class="wrap"><div class="intro"><div style="font-size:11px;color:var(--red);font-weight:800;letter-spacing:1.4px">STEP 3 · ADAPTIVE QUESTION DESIGN</div><h1>Fewer questions. Relevant risk information.</h1><p>Start with eight core questions. Relevant follow-ups appear automatically. Each question includes a brief explanation and guidance on choosing an answer. Questions gather facts only. Residual risk still comes from the official AIRA calculator (V3.1 / AIRA-DDA). This page does not invent a score from blank or “Not sure” answers.</p></div>
+<div class="stats"><div class="stat"><strong id="visibleStat">8</strong><span>Questions displayed</span></div><div class="stat"><strong id="skipStat">9</strong><span>Follow-ups not triggered</span></div><div class="stat"><strong id="doneStat">0/8</strong><span>Questions answered</span></div></div><div class="progress"><div id="progressFill"></div></div>
+<div class="bridge" id="bridgePanel"><b>Screening bridge (not a risk score):</b> <span id="bridgeText">Sign in and answer questions — server derives Yes / No / Not sure for compatibility with AIRA-DDA-1.0. Residual risk still comes from the official calculator / V3.1.</span></div>
+
+<div class="actions"><button class="btn" id="easyPreset">Load simple example</button><button class="btn alt" id="complexPreset">Load complex example</button><button class="btn light" id="reset">Clear answers</button></div>
+<div class="layout"><section><div class="sectionbar"><h2>Core questions</h2><span>Shown for every AI use case</span></div><div id="core"></div><div class="sectionbar"><h2>Relevant follow-ups</h2><span id="followLabel">Triggered by answers</span></div><div id="follow"></div><div class="review"><h2>Questions not triggered</h2><p>These follow-ups are not currently required by the answers given. A hidden question is <b>not</b> automatically a No, Low, or Not Applicable risk rating.</p><div id="skipped"></div></div></section>
+<aside class="side"><div class="panel soft"><h3>Assessment coverage</h3><p>This prototype collects information for the <b>40 AIRA criteria</b> and relevant Cybersecurity checks, using the agreed conditional question rules.</p><div class="divider"></div><p><b>Risk score:</b> Not calculated here.</p><p class="note">Impact/likelihood ratings, five self-attested control categories, credible material scenarios and F1–F5/F7 escalations remain part of V3.</p></div><div class="panel"><h3>Review signals</h3><div id="signals" class="empty">Review signals appear as you answer.</div></div><div class="panel"><h3>Data quality</h3><div id="quality" class="empty">No information assessed yet.</div><p class="note">“Not sure” remains unresolved and must not become a No response.</p></div></aside></div>
+<details><summary>How the information is handed to the Product Team</summary><p style="margin-top:8px;font-size:12px">Each visible question has a stable ID. The Excel dependency matrix maps its answers to the 40 AIRA criteria and 29 V3 system/security facts. Hidden or unanswered items remain <b>unresolved</b> unless a justified absence of exposure is explicitly confirmed. Only the existing AIRA-DDA-3.0 methodology calculates the risk score.</p><p style="margin-top:8px;font-size:12px">For auditability, the application must record answer values, assessment and questionnaire versions, time of submission, business owner, any applicability/N/A rationale, and specialist review outcomes.</p></details>
+<div class="footer">JazzWorld · Responsible AI Office (RAIO) · Question Bank prototype. Risk scoring and approval remain under AIRA V3.</div></main>
+<script>
+'use strict';
+const API_BASE = (location.port === '8080' || location.port === '5500')
+  ? `${location.protocol}//${location.hostname}:8000/api/v1`
+  : `${location.origin}/api/v1`;
+const TOKEN_KEY = 'syra_adaptive_token';
+let ACCESS_TOKEN = sessionStorage.getItem(TOKEN_KEY) || '';
+let QUESTION_BANK = [];
+let answers = {};
+
+const element = id => document.getElementById(id);
+const list = x => Array.isArray(x) ? x : [];
+const has = (id, val) => list(answers[id]).includes(val);
+const get = id => answers[id];
+const roles = () => list((answers.C6 || {}).roles);
+const processingLocation = () => ((answers.C6 || {}).location);
+const supplier = () => ['vendorBuild','vendorHost','externalAI'].some(v => roles().includes(v));
+const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function coreDefs(){ return QUESTION_BANK.filter(x => x.type === 'Core'); }
+function followDefs(){ return QUESTION_BANK.filter(x => x.type === 'Conditional'); }
+
+function followupIds(){
+  const shown = [];
+  const affected = ['customers','employees','vulnerable','money','essential'].some(v => has('C4', v));
+  const decision = ['advise','decide'].some(v => has('C1', v)) || ['money','vulnerable','essential'].some(v => has('C4', v)) || ['advice','approval','autonomous'].includes(get('C5'));
+  if (['personal','sensitive'].some(v => has('C2', v))) shown.push('F1');
+  if (supplier()) shown.push('F2');
+  if (processingLocation() === 'overseas' || processingLocation() === 'unknown') shown.push('F3');
+  if (affected) shown.push('F4');
+  if (decision) shown.push('F5');
+  if (has('C1','act') || ['approval','autonomous'].includes(get('C5'))) shown.push('F6');
+  if (['broad','customers','public'].includes(get('C3')) || has('C1','act')) shown.push('F7');
+  if (supplier() || has('C1','act') || list((answers.F7 || {}).channels).includes('api')) shown.push('F8');
+  if (['delayed','material','critical'].includes(get('C7')) || ['sensitive','cti','secrets','financial'].some(v => has('C2', v)) || supplier()) shown.push('F9');
+  return shown;
+}
+function reconcile(){
+  for (let i = 0; i < 3; i++) {
+    const visible = new Set(followupIds());
+    let changed = false;
+    for (const q of followDefs()) if (!visible.has(q.id) && Object.hasOwn(answers, q.id)) { delete answers[q.id]; changed = true; }
+    if (!visible.has('F3') && Object.hasOwn(answers, 'F3_country')) { delete answers.F3_country; changed = true; }
+    if (!changed) break;
+  }
+  return followupIds();
+}
+function complete(q){
+  const a = answers[q.id];
+  if (q.kind === 'single') return Boolean(a) && (q.id !== 'F3' || a !== 'overseas' || Boolean((answers.F3_country || '').trim()));
+  if (q.kind === 'multi') return list(a).length > 0;
+  return q.groups.every(g => g.kind === 'single' ? Boolean((a || {})[g.key]) : list((a || {})[g.key]).length > 0);
+}
+function options(id, def, group = ''){
+  const current = group ? (answers[id] || {})[group] : answers[id];
+  return def.options.map(([value, label]) => {
+    const checked = def.kind === 'multi' ? list(current).includes(value) : current === value;
+    const inputType = def.kind === 'multi' ? 'checkbox' : 'radio';
+    const name = id + (group ? '_' + group : '');
+    return `<label class="choice"><input type="${inputType}" name="${escapeHTML(name)}" data-q="${escapeHTML(id)}" data-sub="${escapeHTML(group)}" value="${escapeHTML(value)}" ${checked ? 'checked' : ''}><span>${escapeHTML(label)}</span></label>`;
+  }).join('');
+}
+function questionHTML(q, isFollow){
+  const description = `<h3 id="title-${q.id}">${escapeHTML(q.question)}</h3><p class="question-help">${escapeHTML(q.questionHelp)}</p>`;
+  let content = '';
+  if (q.kind === 'composite') {
+    content = q.groups.map(g => `<div class="small-group"><div class="subquestion">${escapeHTML(g.label)}</div><div class="choices">${options(q.id, g, g.key)}</div></div>`).join('');
+  } else {
+    content = `<div class="choices">${options(q.id, q)}</div>`;
+  }
+  if (q.id === 'F3' && get('F3') === 'overseas') {
+    content += `<div class="country-wrap"><label for="F3_country">Country or countries involved</label><input id="F3_country" type="text" placeholder="Enter country or countries" value="${escapeHTML(answers.F3_country || '')}" autocomplete="off"><p class="note">Specify processing, storage or support locations where known.</p></div>`;
+  }
+  const help = `<div class="answer-help"><strong>Answer guidance:</strong> ${escapeHTML(q.answerHelp)}</div>`;
+  return `<article class="question ${isFollow ? 'follow' : ''}" data-question-id="${q.id}" data-show-when="${escapeHTML(q.showWhen)}" aria-labelledby="title-${q.id}">
+ <div class="qtop"><span class="qcode">${q.id} · ${isFollow ? 'CONDITIONAL' : 'CORE'}</span><span class="qcat">${escapeHTML(q.card)}</span></div>
+ ${description}${content}${help}${isFollow ? '<div class="reason">Shown because earlier answers indicate this detail may be needed.</div>' : ''}</article>`;
+}
+function updateIndicator(visible){
+  const shown = [...coreDefs(), ...followDefs().filter(q => visible.includes(q.id))];
+  const answered = shown.filter(complete).length;
+  const baseDone = coreDefs().every(complete);
+  element('visibleStat').textContent = String(shown.length);
+  element('skipStat').textContent = String(9 - visible.length);
+  element('doneStat').textContent = `${answered}/${shown.length}`;
+  element('progressFill').style.width = `${Math.round(100 * answered / Math.max(shown.length, 1))}%`;
+  element('followLabel').textContent = visible.length ? `${visible.length} of 9 follow-ups currently shown` : 'No follow-ups triggered';
+  const hasUnknown = Object.entries(answers).some(([key, v]) => key !== 'F3_country' && (typeof v === 'string' ? v === 'unknown' : Array.isArray(v) ? v.includes('unknown') : Object.values(v || {}).some(a => Array.isArray(a) ? a.includes('unknown') : a === 'unknown')));
+  let quality = `<p><b>${answered} / ${shown.length}</b> displayed question cards answered.</p>`;
+  if (!baseDone) quality += '<p class="note">Complete the core questions to establish the final set of follow-ups.</p>';
+  if (hasUnknown) quality += '<p class="warning">“Not sure” answers require clarification; they do not count as No.</p>';
+  if (answered === shown.length && !hasUnknown) quality += '<p class="note">Requester intake complete. AIRA V3 rating and any specialist assessments remain separate.</p>';
+  element('quality').innerHTML = quality;
+  const signals = [];
+  const data = list(get('C2'));
+  if (data.includes('personal') || data.includes('sensitive')) signals.push('Privacy: customer/employee or restricted personal information');
+  if (data.includes('secrets')) signals.push('Cybersecurity: access credentials or API secrets');
+  if (data.includes('cti') || has('C4','essential')) signals.push('Cybersecurity / CRA: critical telecom data or services');
+  if (supplier()) signals.push('Cybersecurity: external supplier or AI service');
+  if (processingLocation() === 'overseas' || get('F3') === 'overseas') signals.push('Legal / CRA: overseas data processing or access');
+  if (get('C8') === 'yes') signals.push('Legal: possible restriction requires assessment');
+  if (['autonomous'].includes(get('C5')) || has('C1','act')) signals.push('Risk owner: AI actions and autonomy require review');
+  if (has('C4','vulnerable')) signals.push('Risk owner: potential impact on disadvantaged groups');
+  element('signals').innerHTML = signals.length ? `<ul>${signals.map(x => `<li>${escapeHTML(x)}</li>`).join('')}</ul>` : '<p>No specialist review signal identified from the answers provided so far. Mandatory baseline checks still apply.</p>';
+  element('skipped').innerHTML = followDefs().filter(q => !visible.includes(q.id)).map(q => `<div class="skiprow"><b>${q.id}</b> · ${escapeHTML(q.question)}<div class="note">Would appear when: ${escapeHTML(q.showWhen)}.</div></div>`).join('') || '<p class="empty">All nine conditional questions are currently displayed.</p>';
+  if (!baseDone) element('skipped').insertAdjacentHTML('afterbegin', '<p class="note">The list may change as you answer the core questions.</p>');
+  syncBridge();
+}
+function render(){
+  if (!QUESTION_BANK.length) return;
+  const visible = reconcile();
+  element('core').innerHTML = coreDefs().map(q => questionHTML(q, false)).join('');
+  element('follow').innerHTML = visible.length ? followDefs().filter(q => visible.includes(q.id)).map(q => questionHTML(q, true)).join('') :
+    '<div class="panel good"><p>No follow-up questions are currently triggered. Continue answering the core questions.</p></div>';
+  updateIndicator(visible);
+}
+function onAnswer(event){
+  const target = event.target;
+  if (!target.matches('input[data-q]')) return;
+  const qid = target.dataset.q, group = target.dataset.sub;
+  const q = QUESTION_BANK.find(x => x.id === qid);
+  const definition = group ? q.groups.find(g => g.key === group) : q;
+  const current = group ? (answers[qid] || {})[group] : answers[qid];
+  let next;
+  if (definition.kind === 'single') next = target.value;
+  else {
+    next = list(current).slice();
+    if (target.checked) {
+      if ((definition.exclusive || []).includes(target.value)) next = [target.value];
+      else { next = next.filter(x => !(definition.exclusive || []).includes(x)); if (!next.includes(target.value)) next.push(target.value); }
+    } else next = next.filter(x => x !== target.value);
+  }
+  if (group) answers[qid] = { ...(answers[qid] || {}), [group]: next };
+  else answers[qid] = next;
+  if (qid === 'F3' && next !== 'overseas') delete answers.F3_country;
+  render();
+}
+
+let bridgeTimer = null;
+async function syncBridge(){
+  if (!ACCESS_TOKEN) return;
+  clearTimeout(bridgeTimer);
+  bridgeTimer = setTimeout(async () => {
+    try {
+      const res = await fetch(API_BASE.replace(/\/$/, '') + '/adaptive/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ACCESS_TOKEN },
+        body: JSON.stringify({ answers }),
+      });
+      if (!res.ok) throw new Error('evaluate failed');
+      const data = await res.json();
+      const s = (data.screeningBridge || {}).screening || {};
+      element('bridgeText').innerHTML = `data=<code>${escapeHTML(s.data || '—')}</code> decision=<code>${escapeHTML(s.decision || '—')}</code> action=<code>${escapeHTML(s.action || '—')}</code> · visible follow-ups: <b>${(data.visibleFollowups || []).join(', ') || 'none'}</b> · <i>scoresCalculated=${data.scoresCalculated}</i>`;
+      try { localStorage.setItem('syra_adaptive_answers', JSON.stringify({ answers: data.answers, evaluated: data, savedAt: new Date().toISOString() })); } catch (_) {}
+    } catch (err) {
+      element('bridgeText').textContent = 'Could not sync with API: ' + (err.message || err);
+    }
+  }, 250);
+}
+
+async function apiFetch(path, options = {}){
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+  if (ACCESS_TOKEN) headers.Authorization = 'Bearer ' + ACCESS_TOKEN;
+  return fetch(API_BASE.replace(/\/$/, '') + path, { ...options, headers });
+}
+
+async function loadBank(){
+  const res = await apiFetch('/adaptive/questions');
+  if (!res.ok) throw new Error('Could not load question bank');
+  const data = await res.json();
+  QUESTION_BANK = data.questions || [];
+}
+
+function showApp(user){
+  element('authGate').hidden = true;
+  element('who').textContent = user && user.email ? user.email : '';
+  element('signOut').style.display = '';
+  document.body.classList.remove('auth-required');
+}
+function showAuth(msg){
+  element('authGate').hidden = false;
+  element('authError').textContent = msg || '';
+  element('who').textContent = '';
+  element('signOut').style.display = 'none';
+}
+
+async function boot(){
+  document.addEventListener('change', onAnswer);
+  document.addEventListener('input', e => { if (e.target.id === 'F3_country') { answers.F3_country = e.target.value; updateIndicator(reconcile()); } });
+  element('reset').addEventListener('click', () => { answers = {}; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  element('easyPreset').addEventListener('click', () => {
+    answers = { C1:['draft'], C2:['public'], C3:'named', C4:['internal'], C5:'draft', C6:{ roles:['internalBuild','internalHost'], location:'pakistan' }, C7:'minor', C8:'no' };
+    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  element('complexPreset').addEventListener('click', () => {
+    answers = { C1:['advise','decide','act'], C2:['personal','financial','sensitive','secrets','cti'], C3:'public', C4:['customers','employees','vulnerable','money','essential'], C5:'autonomous', C6:{ roles:['vendorBuild','vendorHost','externalAI'], location:'overseas' }, C7:'critical', C8:'yes', F1:'yes', F2:{ access:'yes', approved:'no' }, F3:'overseas', F3_country:'United Kingdom (example)', F4:'mass', F5:'none', F6:['pay','privileged'], F7:{ channels:['web','api'], internet:'yes' }, F8:['vpn','admin'], F9:['stored','shared','backup'] };
+    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  element('signOut').addEventListener('click', () => {
+    ACCESS_TOKEN = '';
+    sessionStorage.removeItem(TOKEN_KEY);
+    showAuth('');
+  });
+  element('authForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    element('authError').textContent = '';
+    try {
+      const res = await fetch(API_BASE.replace(/\/$/, '') + '/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: element('email').value.trim(), password: element('password').value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data.detail && data.detail.message) || data.detail || 'Sign-in failed');
+      ACCESS_TOKEN = data.accessToken;
+      sessionStorage.setItem(TOKEN_KEY, ACCESS_TOKEN);
+      showApp(data.user || { email: element('email').value.trim() });
+      await loadBank();
+      render();
+    } catch (err) {
+      element('authError').textContent = String(err.message || err);
+    }
+  });
+
+  if (ACCESS_TOKEN) {
+    try {
+      const me = await apiFetch('/auth/me');
+      if (!me.ok) throw new Error('session expired');
+      const user = await me.json();
+      showApp(user);
+      await loadBank();
+      render();
+      return;
+    } catch (_) {
+      ACCESS_TOKEN = '';
+      sessionStorage.removeItem(TOKEN_KEY);
+    }
+  }
+  showAuth('');
+}
+boot();
+</script></body></html>

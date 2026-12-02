@@ -17,11 +17,23 @@
     "category": "governance_controls",
     "description": "GRC and ISO/IEC 42001 aligned risk assessment and control matrix."
   },
-  "JazzWorld_AIRA_Impact_Likelihood_Control_Scales_Final.xlsx": {
+  "JazzWorld_AIRA_Impact_Likelihood_Control_Scales_V3.1.xlsx": {
     "authority": "official",
     "status": "current",
     "category": "risk_scales",
-    "description": "Final AIRA-DDA-1.0 impact, likelihood, control, weighting and risk tier scales."
+    "description": "Current AIRA-DDA-3.0 impact, likelihood, control, weighting and risk tier scales."
+  },
+  "JazzWorld_AIRA_Step3_Question_Bank_Updated_V1.1.xlsx": {
+    "authority": "official",
+    "status": "current",
+    "category": "question_bank",
+    "description": "Adaptive Step-3 question bank for screening and deep-dive intake."
+  },
+  "JazzWorld_AIRA_Impact_Likelihood_Control_Scales_Final.xlsx": {
+    "authority": "supporting",
+    "status": "superseded",
+    "category": "risk_scales",
+    "description": "Older Final AIRA-DDA-1.0 scales retained for traceability but excluded from default retrieval."
   },
   "JazzWorld_AIRA_Impact_Likelihood_Control_Scales_V2.xlsx": {
     "authority": "supporting",

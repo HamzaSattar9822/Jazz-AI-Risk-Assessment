@@ -199,6 +199,8 @@ def _store(db: Session, user: User, payload: dict, comparable: dict, settings: S
     moment = datetime.now(timezone.utc)
     payload = dict(payload)
     payload["submittedAt"] = _iso(moment)
+    if match:
+        payload["duplicateCheck"] = match
     row = Submission(
         reference_id=payload["referenceId"],
         requester_id=user.id,
@@ -335,6 +337,11 @@ def public_submission(row: Submission, match: dict | None = None) -> dict:
     system = payload.get("aiSystem") or {}
     assessment = row.assessment or None
     result = (assessment or {}).get("result") or {}
+    stored_match = match
+    if stored_match is None:
+        stored_match = payload.get("duplicateCheck") or (assessment or {}).get("duplicateCheck")
+        if not isinstance(stored_match, dict):
+            stored_match = None
     return {
         "referenceId": row.reference_id,
         "status": row.status,
@@ -363,13 +370,19 @@ def public_submission(row: Submission, match: dict | None = None) -> dict:
             }
             for note in (row.notifications or [])
         ],
-        "duplicateCheck": match,
+        "duplicateCheck": stored_match,
     }
+
+
+def _can_list_all(user: User) -> bool:
+    from app.services.oidc import user_has_role
+
+    return user_has_role(user, "reviewer", "governance", "admin")
 
 
 def list_for(db: Session, user: User, status: str | None, category: str | None) -> list[Submission]:
     query = select(Submission).options(selectinload(Submission.requester), selectinload(Submission.notifications))
-    if user.role == "requester":
+    if not _can_list_all(user):
         query = query.where(Submission.requester_id == user.id)
     if status:
         query = query.where(Submission.status == status)
@@ -387,9 +400,34 @@ def get_visible(db: Session, user: User, reference: str) -> Submission:
     )
     if row is None:
         raise SubmissionError("Request not found.", 404)
-    if user.role == "requester" and row.requester_id != user.id:
+    if not _can_list_all(user) and row.requester_id != user.id:
         raise SubmissionError("Request not found.", 404)
     return row
+
+
+def list_row(row: Submission) -> dict:
+    """Compact row for the admin/reviewer submissions table."""
+    pub = public_submission(row)
+    gov = pub.get("residualRiskGovernance") or {}
+    dup = pub.get("duplicateCheck") or {}
+    requester = pub.get("requester") or {}
+    return {
+        "referenceId": pub["referenceId"],
+        "status": pub["status"],
+        "category": pub["category"],
+        "name": pub.get("name") or "",
+        "businessUnit": pub.get("businessUnit") or "",
+        "requesterName": requester.get("name") or "",
+        "requesterEmail": requester.get("email") or "",
+        "submittedAt": pub.get("submittedAt"),
+        "routing": pub.get("routing") or [],
+        "residualRiskScore": pub.get("residualRiskScore"),
+        "residualRiskTier": gov.get("tier"),
+        "residualRiskSeverity": gov.get("severity"),
+        "residualRiskGovernance": gov or None,
+        "similarity": dup.get("similarity"),
+        "similarityMatch": dup.get("referenceId") or dup.get("name") or None,
+    }
 
 
 def _triage(payload: dict) -> dict:

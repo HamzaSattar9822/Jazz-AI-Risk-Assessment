@@ -27,10 +27,34 @@ _PORTAL_CANDIDATES = [
     _REPO_ROOT / "AIMS_final.html",
     _REPO_ROOT / "Ai_risk_assessment_icon_toggle.html",
 ]
+_ADAPTIVE_CANDIDATES = [
+    Path("/app/static/adaptive.html"),
+    Path(__file__).resolve().parents[1] / "static" / "adaptive.html",
+    _REPO_ROOT / "SYRA_Adaptive.html",
+]
+_ADAPTIVE_EMBED_CANDIDATES = [
+    Path("/app/static/adaptive_intake_embed.js"),
+    Path(__file__).resolve().parents[1] / "static" / "adaptive_intake_embed.js",
+    _REPO_ROOT / "adaptive_intake_embed.js",
+]
 
 
 def _portal_html() -> Path | None:
     for path in _PORTAL_CANDIDATES:
+        if path.is_file():
+            return path
+    return None
+
+
+def _adaptive_html() -> Path | None:
+    for path in _ADAPTIVE_CANDIDATES:
+        if path.is_file():
+            return path
+    return None
+
+
+def _adaptive_embed_js() -> Path | None:
+    for path in _ADAPTIVE_EMBED_CANDIDATES:
         if path.is_file():
             return path
     return None
@@ -122,6 +146,8 @@ def create_app() -> FastAPI:
         }
 
     portal_html = _portal_html()
+    adaptive_html = _adaptive_html()
+    adaptive_embed_js = _adaptive_embed_js()
     framework_json = _framework_json()
 
     # Optional: Risk Profile "?" explanations (CSV lookup; no LLM).
@@ -159,6 +185,28 @@ def create_app() -> FastAPI:
         return FileResponse(
             portal_html,
             media_type="text/html; charset=utf-8",
+            headers=_STATIC_HEADERS,
+        )
+
+    @app.get("/adaptive")
+    def adaptive_intake():
+        """Step-3 adaptive questionnaire (C1–C8 + conditional F1–F9)."""
+        if adaptive_html is None:
+            return {"message": "Adaptive intake HTML was not packaged with this build."}
+        return FileResponse(
+            adaptive_html,
+            media_type="text/html; charset=utf-8",
+            headers=_STATIC_HEADERS,
+        )
+
+    @app.get("/adaptive_intake_embed.js")
+    def adaptive_intake_embed():
+        """Shared adaptive question bank + UI mount used by the main portal on localhost."""
+        if adaptive_embed_js is None:
+            return {"message": "adaptive_intake_embed.js was not packaged with this build."}
+        return FileResponse(
+            adaptive_embed_js,
+            media_type="application/javascript; charset=utf-8",
             headers=_STATIC_HEADERS,
         )
 

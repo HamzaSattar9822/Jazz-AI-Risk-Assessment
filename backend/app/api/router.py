@@ -1,6 +1,6 @@
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import User
 from app.schemas import (
+    AdaptiveEvaluateIn,
     AnswerIn,
     AssessmentIn,
     CalculateIn,
@@ -22,6 +23,7 @@ from app.schemas import (
     SubmissionIn,
     TriageIn,
 )
+from app.adaptive.engine import evaluate_answers, load_question_bank
 from app.security import create_token, verify_password
 from app.services.intake_flow import (
     IntakeError,
@@ -53,6 +55,7 @@ from app.services.submissions import (
     SubmissionError,
     get_visible,
     list_for,
+    list_row,
     preview_duplicate,
     public_submission,
     save_assessment,
@@ -78,9 +81,23 @@ def _user_out(user: User) -> dict:
     }
 
 
-def _set_session_cookie(response: Response, token: str) -> None:
+def _request_is_https(request: Request | None) -> bool:
+    """Cookie Secure must match the browser URL scheme, not the Entra redirect host.
+
+    Localhost uses http:// while ENTRA_REDIRECT_URI is often https://aims...;
+    marking the session cookie Secure in that case makes the browser drop it,
+    so every refresh looks logged out.
+    """
+    if request is None:
+        settings = get_settings()
+        return settings.entra_redirect_uri.startswith("https://")
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http")
+    return proto.split(",")[0].strip().lower() == "https"
+
+
+def _set_session_cookie(response: Response, token: str, request: Request | None = None) -> None:
     settings = get_settings()
-    secure = settings.entra_redirect_uri.startswith("https://")
+    secure = _request_is_https(request)
     response.set_cookie(
         COOKIE_NAME,
         token,
@@ -101,14 +118,28 @@ def _raise_submission(exc: SubmissionError):
 
 
 @router.post("/auth/login")
-def login(body: LoginIn, response: Response, db: Session = Depends(get_db)):
-    from sqlalchemy import select
+def login(
+    body: LoginIn,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    from sqlalchemy import func, select
 
-    user = db.scalar(select(User).where(User.email == body.email.strip().lower()))
+    identifier = (body.email or "").strip()
+    if not identifier:
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    if "@" in identifier:
+        user = db.scalar(select(User).where(User.email == identifier.lower()))
+    else:
+        # Allow username login (e.g. Admin) as well as email.
+        user = db.scalar(select(User).where(func.lower(User.name) == identifier.lower()))
+        if user is None:
+            user = db.scalar(select(User).where(User.email == identifier.lower()))
     if user is None or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
     token = create_token(user.id)
-    _set_session_cookie(response, token)
+    _set_session_cookie(response, token, request)
     return {"accessToken": token, "tokenType": "bearer", "user": _user_out(user)}
 
 
@@ -160,6 +191,7 @@ def oidc_callback(
             status_code=302,
         )
     response = RedirectResponse(url=f"{portal}?sso=ok", status_code=302)
+    # Entra callback is always the public https redirect URI in prod.
     _set_session_cookie(response, token)
     # Also expose token in a short-lived cookie readable by the SPA bootstrap.
     response.set_cookie(
@@ -360,21 +392,7 @@ def list_submissions(
     db: Session = Depends(get_db),
 ):
     rows = list_for(db, user, status, category)
-    return {
-        "requests": [
-            {
-                "referenceId": row.reference_id,
-                "status": row.status,
-                "category": row.category,
-                "name": (row.payload.get("aiSystem") or {}).get("name"),
-                "businessUnit": (row.payload.get("aiSystem") or {}).get("businessUnit"),
-                "submittedAt": public_submission(row)["submittedAt"],
-                "routing": (row.payload.get("governance") or {}).get("indicativeRouting") or [],
-                "residualRiskScore": ((row.assessment or {}).get("result") or {}).get("residualRiskScore"),
-            }
-            for row in rows
-        ]
-    }
+    return {"requests": [list_row(row) for row in rows]}
 
 
 @router.get("/submissions/{reference_id}")
@@ -532,3 +550,15 @@ def assess_official(body: OfficialCalculateIn, _user: User = Depends(reviewer)):
             },
         )
     return result
+
+
+@router.get("/adaptive/questions")
+def adaptive_questions(_user: User = Depends(current_user)):
+    """Return the Step-3 adaptive question bank (C1–C8 + F1–F9)."""
+    return load_question_bank()
+
+
+@router.post("/adaptive/evaluate")
+def adaptive_evaluate(body: AdaptiveEvaluateIn, _user: User = Depends(current_user)):
+    """Apply branching, quality rules, and screening bridge — no residual score."""
+    return evaluate_answers(body.answers)

@@ -9,6 +9,8 @@ COPY backend/app ./app
 COPY backend/knowledge_base ./knowledge_base
 COPY backend/static/SYRA_Assessment_Questions_and_Logic(Questions).csv ./static/SYRA_Assessment_Questions_and_Logic(Questions).csv
 COPY SYRA_Frontend.html ./static/index.html
+COPY adaptive_intake_embed.js ./static/adaptive_intake_embed.js
+COPY SYRA_Adaptive.html ./static/adaptive.html
 COPY aira_risk_framework.json ./static/aira_risk_framework.json
 
 # Build the RAG FTS index into the image (source docs + manifest only; no runtime write needed).

@@ -71,21 +71,31 @@ echo "==> Pointing Deployment at pushed image"
 oc -n "${NAMESPACE}" set image "deployment/${APP_NAME}" \
   "aira=${INTERNAL_IMAGE}"
 
-# Patch CORS to the live Route host once it exists
+# Public hostname (DNS CNAME). Override with PUBLIC_HOST=... if needed.
+PUBLIC_HOST="${PUBLIC_HOST:-aims.jazz.com.pk}"
 ROUTE_HOST="$(oc -n "${NAMESPACE}" get route "${APP_NAME}" -o jsonpath='{.spec.host}' 2>/dev/null || true)"
-if [[ -n "${ROUTE_HOST}" ]]; then
-  echo "==> Setting CORS_ORIGINS=https://${ROUTE_HOST}"
-  oc -n "${NAMESPACE}" set env "deployment/${APP_NAME}" \
-    "CORS_ORIGINS=https://${ROUTE_HOST}"
+
+echo "==> Setting public SSO/CORS host https://${PUBLIC_HOST}"
+CORS_VALUE="https://${PUBLIC_HOST}"
+if [[ -n "${ROUTE_HOST}" && "${ROUTE_HOST}" != "${PUBLIC_HOST}" ]]; then
+  CORS_VALUE="${CORS_VALUE},https://${ROUTE_HOST}"
 fi
+oc -n "${NAMESPACE}" set env "deployment/${APP_NAME}" \
+  "ENTRA_REDIRECT_URI=https://${PUBLIC_HOST}/api/v1/auth/oidc/callback" \
+  "CORS_ORIGINS=${CORS_VALUE}"
 
 echo "==> Waiting for rollout"
 oc -n "${NAMESPACE}" rollout status "deployment/${APP_NAME}" --timeout=180s
 
-ROUTE_HOST="$(oc -n "${NAMESPACE}" get route "${APP_NAME}" -o jsonpath='{.spec.host}')"
 echo
 echo "Deployed."
-echo "  URL:     https://${ROUTE_HOST}/"
-echo "  Health:  https://${ROUTE_HOST}/health"
+echo "  URL:     https://${PUBLIC_HOST}/"
+echo "  Health:  https://${PUBLIC_HOST}/health"
+if [[ -n "${ROUTE_HOST}" ]]; then
+  echo "  Route:   https://${ROUTE_HOST}/"
+fi
 echo "  Image:   ${FULL_IMAGE}"
 echo "  DB PVC:  aira-db  (sqlite at /data/aira.db)"
+echo
+echo "Entra: ensure Redirect URI is registered:"
+echo "  https://${PUBLIC_HOST}/api/v1/auth/oidc/callback"

@@ -125,3 +125,9 @@ class DecisionIn(BaseModel):
 
 class MailTestIn(BaseModel):
     to: str = Field(min_length=3, max_length=255)
+
+
+class AdaptiveEvaluateIn(BaseModel):
+    """Evaluate adaptive C1–C8 / F1–F9 answers (facts only — no residual score)."""
+
+    answers: dict[str, Any] = Field(default_factory=dict)

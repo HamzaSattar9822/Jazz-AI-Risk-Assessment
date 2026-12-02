@@ -102,9 +102,10 @@ def test_conversational_submit_review_and_duplicate_warns_but_allows(client):
     assert {note["status"] for note in body["notifications"]} == {"logged"}
     assert reference in body["notifications"][0]["subject"]
 
+    requester = login(client, "fatima.ali@jazz.example")
     denied = client.post(
         f"/api/v1/submissions/{reference}/assessment",
-        headers=headers,
+        headers=requester,
         json={"scores": _uniform(3)},
     )
     assert denied.status_code == 403
