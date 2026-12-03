@@ -12449,6 +12449,10 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
         let AIRA_FRAMEWORK = null;
         const AIRA_FRAMEWORK_READY = fetch(AIRA_FRAMEWORK_URL, {
           cache: "no-cache",
+          credentials: "include",
+          headers: ACCESS_TOKEN
+            ? { Authorization: "Bearer " + ACCESS_TOKEN }
+            : undefined,
         })
           .then((r) => {
             if (!r.ok)

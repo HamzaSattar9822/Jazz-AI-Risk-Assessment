@@ -240,8 +240,10 @@ def submit_state(db: Session, user: User, state: dict, description: str, setting
 
 
 def state_from_portal(body, user: User) -> tuple[dict, str]:
+    from app.sanitize import sanitize_plain_text
+
     system = body.aiSystem
-    description = (system.description or "").strip()
+    description = sanitize_plain_text(system.description)
     if len(description) < 15:
         raise SubmissionError("Description must be at least 15 characters.", 422)
     screening = body.screening

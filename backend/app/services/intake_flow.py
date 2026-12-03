@@ -462,7 +462,10 @@ def _finalize_session_intro(state: dict, found: dict, *, user_text: str = "") ->
 
 
 def create_session(db: Session, user: User, description: str, settings: Settings) -> IntakeSession:
-    description = description.strip()
+    from app.sanitize import sanitize_plain_text
+
+    # VULN-002: strip HTML/script before persistence (stored XSS).
+    description = sanitize_plain_text(description)
     if len(description) < 15:
         raise IntakeError("Describe the request in at least 15 characters.", 422)
     state = initial_state(user.name, user.business_unit, description)
@@ -502,7 +505,9 @@ def iter_create_session_progress(db: Session, user: User, description: str, sett
     """
     import time
 
-    description = description.strip()
+    from app.sanitize import sanitize_plain_text
+
+    description = sanitize_plain_text(description)
     if len(description) < 15:
         raise IntakeError("Describe the request in at least 15 characters.", 422)
 
@@ -639,8 +644,10 @@ def answer_slot(db: Session, draft: IntakeSession, slot_id: str, value) -> Intak
 
 
 def add_message(db: Session, draft: IntakeSession, text: str, settings: Settings) -> IntakeSession:
+    from app.sanitize import sanitize_plain_text
+
     _guard_open(draft)
-    text = text.strip()
+    text = sanitize_plain_text(text, max_length=4000)
     if not text:
         raise IntakeError("Enter a message first.", 422)
     state = draft.state

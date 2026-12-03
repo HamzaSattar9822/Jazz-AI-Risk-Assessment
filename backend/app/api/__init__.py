@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import User
-from app.security import read_token
+from app.security import is_token_revoked, read_token
 from app.services.oidc import user_has_role
 
 COOKIE_NAME = "aira_session"
@@ -13,13 +13,24 @@ REVIEW_ROLES = ("reviewer", "governance", "admin")
 ADMIN_ROLES = ("admin",)
 
 
+def extract_session_token(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = None,
+) -> str | None:
+    if credentials and credentials.credentials:
+        return credentials.credentials
+    return request.cookies.get(COOKIE_NAME)
+
+
 def current_user(
     request: Request,
     db: Session = Depends(get_db),
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> User:
-    token = credentials.credentials if credentials else request.cookies.get(COOKIE_NAME)
+    token = extract_session_token(request, credentials)
     if not token:
+        raise HTTPException(status_code=401, detail="Sign in required.")
+    if is_token_revoked(db, token):
         raise HTTPException(status_code=401, detail="Sign in required.")
     user_id = read_token(token)
     user = db.get(User, user_id) if user_id is not None else None

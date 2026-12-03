@@ -2,17 +2,19 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api import current_user
 from app.api.router import router
 from app.config import get_settings
 from app.db import Base, SessionLocal, engine
 from app.db_migrate import ensure_schema
 from app.methodology.engine import METHODOLOGY_VERSION
+from app.models import User
 from app.seed import seed_users
 
 logger = logging.getLogger(__name__)
@@ -83,11 +85,15 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    # VULN-004: do not expose Swagger UI / OpenAPI without auth.
     app = FastAPI(
         title="JazzWorld AI Approval API",
         summary="Intake, duplicate check, and SYRA risk scoring for the Responsible AI Office.",
         version="1.0.0",
         lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
     )
     app.add_middleware(
         CORSMiddleware,
@@ -173,7 +179,6 @@ def create_app() -> FastAPI:
             )
         return {
             "service": "JazzWorld AI Approval API",
-            "docs": "/docs",
             "health": "/health",
             "portal": "/app",
         }
@@ -211,13 +216,20 @@ def create_app() -> FastAPI:
         )
 
     @app.get("/aira_risk_framework.json")
-    def aira_framework():
+    def aira_framework(_user: User = Depends(current_user)):
+        # VULN-005: internal methodology document requires an authenticated session.
         if framework_json is None:
-            return {"message": "aira_risk_framework.json was not packaged with this build."}
+            raise HTTPException(
+                status_code=404,
+                detail="aira_risk_framework.json was not packaged with this build.",
+            )
         return FileResponse(
             framework_json,
             media_type="application/json",
-            headers=_STATIC_HEADERS,
+            headers={
+                **_STATIC_HEADERS,
+                "Cache-Control": "private, max-age=120",
+            },
         )
 
     app.include_router(router, prefix="/api/v1")

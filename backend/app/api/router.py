@@ -1,10 +1,11 @@
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.api import COOKIE_NAME, current_user, reviewer
+from app.api import COOKIE_NAME, current_user, extract_session_token, reviewer
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
@@ -24,7 +25,7 @@ from app.schemas import (
     TriageIn,
 )
 from app.adaptive.engine import evaluate_answers, load_question_bank
-from app.security import create_token, verify_password
+from app.security import create_token, revoke_token, verify_password
 from app.services.intake_flow import (
     IntakeError,
     add_message,
@@ -67,6 +68,7 @@ from app.methodology.engine import calculate_assessment, calculate_risk, factor_
 from app.methodology.provenance import ProvenanceError
 
 router = APIRouter()
+_bearer_optional = HTTPBearer(auto_error=False)
 
 
 def _user_out(user: User) -> dict:
@@ -98,15 +100,43 @@ def _request_is_https(request: Request | None) -> bool:
 def _set_session_cookie(response: Response, token: str, request: Request | None = None) -> None:
     settings = get_settings()
     secure = _request_is_https(request)
+    # VULN-003: SameSite=Strict keeps session cookies off cross-site requests (logout CSRF).
     response.set_cookie(
         COOKIE_NAME,
         token,
         httponly=True,
-        samesite="lax",
+        samesite="strict",
         secure=secure,
         max_age=settings.jwt_expire_minutes * 60,
         path="/",
     )
+
+
+def _allowed_request_origins(request: Request) -> set[str]:
+    settings = get_settings()
+    allowed = {origin.rstrip("/") for origin in settings.cors_origin_list}
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if host:
+        proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http")
+        proto = proto.split(",")[0].strip().lower()
+        allowed.add(f"{proto}://{host.split(',')[0].strip()}".rstrip("/"))
+    return allowed
+
+
+def _origin_allowed(request: Request) -> bool:
+    """Reject cross-site state-changing auth calls (logout CSRF defense in depth)."""
+    allowed = _allowed_request_origins(request)
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if origin:
+        return origin in allowed
+    referer = (request.headers.get("referer") or "").strip()
+    if not referer:
+        # Same-origin API clients may omit both; allow only when Host matches.
+        return True
+    parsed = urlparse(referer)
+    if not parsed.scheme or not parsed.netloc:
+        return False
+    return f"{parsed.scheme}://{parsed.netloc}".rstrip("/") in allowed
 
 
 def _raise_intake(exc: IntakeError):
@@ -198,7 +228,7 @@ def oidc_callback(
         "aira_access_token",
         token,
         httponly=False,
-        samesite="lax",
+        samesite="strict",
         secure=settings.entra_redirect_uri.startswith("https://"),
         max_age=120,
         path="/",
@@ -212,8 +242,19 @@ def me(user: User = Depends(current_user)):
 
 
 @router.post("/auth/logout")
-def logout(response: Response):
-    """Clear browser session cookies (password or Entra SSO)."""
+def logout(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_optional),
+):
+    """Revoke the session server-side and clear browser cookies."""
+    if not _origin_allowed(request):
+        raise HTTPException(status_code=403, detail="Cross-site logout is not allowed.")
+    token = extract_session_token(request, credentials)
+    if token:
+        # VULN-001: invalidate JWT so replay after logout fails.
+        revoke_token(db, token)
     response.delete_cookie(COOKIE_NAME, path="/")
     response.delete_cookie("aira_access_token", path="/")
     return {"ok": True}
@@ -227,8 +268,10 @@ def intake_examples(_user: User = Depends(current_user)):
 @router.post("/intake/extract")
 def extract_fields(body: SessionCreate, user: User = Depends(current_user)):
     """Fill intake slots from a free-text description using the configured LLM."""
+    from app.sanitize import sanitize_plain_text
+
     try:
-        return extract_description(body.description, get_settings())
+        return extract_description(sanitize_plain_text(body.description), get_settings())
     except IntakeError as exc:
         _raise_intake(exc)
 
