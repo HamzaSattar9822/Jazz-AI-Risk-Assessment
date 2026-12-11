@@ -426,6 +426,12 @@ def _clean_model_answer(value: Any) -> str:
 def answer_question(question: str, settings: Settings) -> dict:
     """Generate a concise answer only from retrieved approved passages."""
 
+    engine = (getattr(settings, "rag_engine", "aira") or "aira").strip().lower()
+    if engine == "aira":
+        from app.rag.aira_adapter import answer_with_aira
+
+        return answer_with_aira(question, settings)
+
     safe_question = re.sub(
         r"[\x00-\x08\x0b\x0c\x0e-\x1f]",
         " ",

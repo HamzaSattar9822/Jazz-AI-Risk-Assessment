@@ -68,11 +68,19 @@ class Settings(BaseSettings):
 
     # RAG knowledge assistant (only used when feature_rag_enabled=true)
     rag_enabled: bool = True
+    # aira = new corporate aira_rag module; legacy = backend/app/rag FTS path
+    # Default legacy keeps unit tests unchanged; set RAG_ENGINE=aira in .env / OpenShift.
+    rag_engine: str = "legacy"
     rag_index_path: str = "knowledge_base/aira_knowledge.sqlite3"
-    rag_top_k: int = 5
+    rag_aira_index_path: str = ""  # default: <repo>/aira_rag/knowledge_base/aira_index.sqlite3
+    rag_embed_model_dir: str = ""  # default: <repo>/aira_rag/models/bge-small-en-v1.5
+    rag_top_k: int = 4
     rag_min_term_coverage: int = 1
     rag_timeout_seconds: float = 35
     rag_verify_ssl: bool = True
+    rag_egress_guard: bool = True
+    rag_min_vec_cosine: float = 0.60
+    rag_min_answer_grounding: float = 0.5
 
     @property
     def cors_origin_list(self) -> list[str]:

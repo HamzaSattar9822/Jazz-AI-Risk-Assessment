@@ -323,6 +323,13 @@ def submit_portal(db: Session, user: User, body, settings: Settings) -> Submissi
     if client_governance:
         payload = dict(row.payload)
         payload["submittedGovernance"] = client_governance
+        # Keep indicative score/tier on server governance so list/detail APIs can show it
+        # before an official RAIO assessment exists.
+        indicative = client_governance.get("indicativeRisk")
+        if isinstance(indicative, dict) and indicative.get("residualRiskScore") is not None:
+            governance = dict(payload.get("governance") or {})
+            governance["indicativeRisk"] = indicative
+            payload["governance"] = governance
         row.payload = payload
         db.commit()
         row = db.scalar(
@@ -334,11 +341,35 @@ def submit_portal(db: Session, user: User, body, settings: Settings) -> Submissi
     return row
 
 
+def _indicative_risk_from_payload(payload: dict) -> dict:
+    """Prefer merged governance.indicativeRisk; fall back to submittedGovernance for older rows."""
+    governance = payload.get("governance") or {}
+    indicative = governance.get("indicativeRisk")
+    if isinstance(indicative, dict) and indicative.get("residualRiskScore") is not None:
+        return indicative
+    submitted = payload.get("submittedGovernance") or {}
+    fallback = submitted.get("indicativeRisk")
+    return fallback if isinstance(fallback, dict) else {}
+
+
 def public_submission(row: Submission, match: dict | None = None) -> dict:
     payload = row.payload or {}
     system = payload.get("aiSystem") or {}
     assessment = row.assessment or None
     result = (assessment or {}).get("result") or {}
+    indicative = _indicative_risk_from_payload(payload)
+    # Official RAIO assessment wins; otherwise show requester indicative score/tier from intake.
+    residual_score = result.get("residualRiskScore")
+    residual_gov = result.get("residualRiskGovernance")
+    if residual_score is None and indicative.get("residualRiskScore") is not None:
+        residual_score = indicative.get("residualRiskScore")
+        residual_gov = {
+            "severity": indicative.get("finalSeverity") or indicative.get("computedSeverity") or "",
+            "tier": indicative.get("tier") or "",
+            "approval": (residual_gov or {}).get("approval") or "",
+            "managerLevel": (residual_gov or {}).get("managerLevel") or "",
+            "indicative": True,
+        }
     stored_match = match
     if stored_match is None:
         stored_match = payload.get("duplicateCheck") or (assessment or {}).get("duplicateCheck")
@@ -357,8 +388,8 @@ def public_submission(row: Submission, match: dict | None = None) -> dict:
         "submittedAt": _iso(row.submitted_at),
         "routing": (payload.get("governance") or {}).get("indicativeRouting") or [],
         "earlyFlags": (payload.get("governance") or {}).get("earlyFlags") or [],
-        "residualRiskScore": result.get("residualRiskScore"),
-        "residualRiskGovernance": result.get("residualRiskGovernance"),
+        "residualRiskScore": residual_score,
+        "residualRiskGovernance": residual_gov,
         "payload": payload,
         "assessment": assessment,
         "decision": row.decision,

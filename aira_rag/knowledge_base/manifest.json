@@ -1,0 +1,58 @@
+{
+  "AI_Risk_Assessment_Standard.docx": {
+    "authority": "official",
+    "status": "current",
+    "category": "risk_framework",
+    "priority": 3,
+    "description": "AIRA Standard: governance principles, annexes, methodology, tiering."
+  },
+  "AIRA_Field_Reference_Table.docx": {
+    "authority": "supporting",
+    "status": "current",
+    "category": "field_reference",
+    "priority": 1,
+    "description": "AIRA form and field definitions."
+  },
+  "GRC-Matrix-RA-Standard_Final.xlsx": {
+    "authority": "official",
+    "status": "current",
+    "category": "governance_controls",
+    "priority": 3,
+    "description": "GRC and ISO/IEC 42001 aligned risk assessment and control matrix."
+  },
+  "JazzWorld_AIRA_Impact_Likelihood_Control_Scales_V3.1.xlsx": {
+    "authority": "official",
+    "status": "current",
+    "category": "risk_scales",
+    "priority": 3,
+    "description": "Current AIRA-DDA-3.0 impact, likelihood, control, weighting and tier scales."
+  },
+  "JazzWorld_AIRA_Step3_Question_Bank_Updated_V1.1.xlsx": {
+    "authority": "official",
+    "status": "current",
+    "category": "question_bank",
+    "priority": 2,
+    "description": "Adaptive Step-3 question bank for screening and deep-dive intake."
+  },
+  "JazzWorld_AIRA_Impact_Likelihood_Control_Scales_Final.xlsx": {
+    "authority": "supporting",
+    "status": "superseded",
+    "category": "risk_scales",
+    "priority": 0,
+    "description": "Older AIRA-DDA-1.0 scales. Not indexed."
+  },
+  "JazzWorld_AIRA_Impact_Likelihood_Control_Scales_V2.xlsx": {
+    "authority": "supporting",
+    "status": "superseded",
+    "category": "risk_scales",
+    "priority": 0,
+    "description": "Older V2 workbook. Not indexed."
+  },
+  "BACKEND_JazzWorld_AI_Risk_Assessment_Calculator_v4.html": {
+    "authority": "supporting",
+    "status": "current",
+    "category": "calculator_reference",
+    "priority": 1,
+    "description": "Calculator UI: workflow, scale definitions (embedded in script), tier matrix, formula, dropdown options."
+  }
+}

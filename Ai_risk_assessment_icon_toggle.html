@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-  <head>
+<head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
@@ -9,7 +9,7 @@
     />
     <meta http-equiv="Pragma" content="no-cache" />
     <title>AIMS — AI management system</title>
-    <style>
+<style>
       :root {
         --red: #d71920;
         --magenta: #880939;
@@ -112,7 +112,7 @@
         display: none !important;
       }
 
-      /* ---------- top bar ---------- */
+/* ---------- top bar ---------- */
       .topbar {
         position: sticky;
         top: 0;
@@ -244,7 +244,7 @@
         transition: width 0.3s;
       }
 
-      /* ---------- layout ---------- */
+/* ---------- layout ---------- */
       .page {
         display: none;
       }
@@ -291,7 +291,7 @@
         max-width: 16ch;
       }
 
-      /* ---------- action bar ---------- */
+/* ---------- action bar ---------- */
       .actionbar {
         position: fixed;
         left: 0;
@@ -368,7 +368,7 @@
         cursor: not-allowed;
       }
 
-      /* ---------- page 1: request type ---------- */
+/* ---------- page 1: request type ---------- */
       .cat-grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -498,7 +498,7 @@
         gap: 8px;
       }
 
-      /* ---------- questions, fields ---------- */
+/* ---------- questions, fields ---------- */
       .card {
         background: var(--surface);
         border: 1px solid var(--line);
@@ -887,7 +887,7 @@
         max-width: 64ch;
       }
 
-      /* ---------- review ---------- */
+/* ---------- review ---------- */
       .status-line {
         display: flex;
         gap: 10px;
@@ -1067,7 +1067,7 @@
         line-height: 1.5;
       }
 
-      /* ---------- risk assessment placeholder ---------- */
+/* ---------- risk assessment placeholder ---------- */
       .risk-box {
         background: linear-gradient(160deg, #171019, #0d0b0e);
         border: 1px solid #553044;
@@ -1300,7 +1300,7 @@
         }
       }
 
-      /* ---------- done ---------- */
+/* ---------- done ---------- */
       .confirm {
         background: var(--surface);
         border: 1px solid var(--line);
@@ -1434,7 +1434,7 @@
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
       }
 
-      /* ---------- responsive ---------- */
+/* ---------- responsive ---------- */
       @media (max-width: 1240px) {
         .save-state {
           display: none;
@@ -1497,9 +1497,9 @@
           min-width: 0;
           padding: 10px 8px;
         }
-      }
+}
 
-      /* ---------- print: the submitted summary only ---------- */
+/* ---------- print: the submitted summary only ---------- */
       @media print {
         html,
         body {
@@ -1551,9 +1551,9 @@
         .confirm-icon {
           display: none;
         }
-      }
+}
 
-      /* ================= conversational intake prototype ================= */
+/* ================= conversational intake prototype ================= */
       body {
         overflow-x: hidden;
       }
@@ -2393,7 +2393,7 @@
         }
       }
 
-      /* ---------- light theme ---------- */
+/* ---------- light theme ---------- */
       body[data-theme="light"] {
         --bg: #f7f4f5;
         --surface: #ffffff;
@@ -2892,7 +2892,7 @@
         }
       }
 
-      /* Review: keep request details collapsed until the user opens them */
+/* Review: keep request details collapsed until the user opens them */
       .review-details > summary {
         cursor: pointer;
         list-style: none;
@@ -4641,11 +4641,11 @@
 .aira-filled-label{display:inline-flex;align-items:center;gap:6px;font-size:11px;line-height:1.4}
 .srow .acts{flex-wrap:wrap}
 </style>
-  </head>
+</head>
   <body data-theme="light">
-    <div id="app">
-      <header class="topbar">
-        <div class="topbar-inner">
+<div id="app">
+<header class="topbar">
+  <div class="topbar-inner">
           <span class="brand-logo-crop"
             ><img
               class="mini-logo"
@@ -4653,7 +4653,7 @@
               alt="JazzWorld logo"
           /></span>
           <div class="brand">AIMS<small>AI management system</small></div>
-          <div class="tb-right">
+    <div class="tb-right">
             <button
               type="button"
               class="btn small theme-toggle"
@@ -4667,12 +4667,12 @@
             <button type="button" class="btn small ghost" id="restart" hidden>
               Start over
             </button>
-          </div>
-        </div>
-      </header>
+    </div>
+  </div>
+</header>
 
-      <!-- INTRO -->
-      <section id="view-intro" class="intro">
+<!-- INTRO -->
+<section id="view-intro" class="intro">
         <h1>Let’s shape your<br /><span>AI idea.</span></h1>
         <p class="lead">
           Describe what you want to build. I’ll help you complete the details
@@ -4740,8 +4740,8 @@
                   class="aira-spark"
                 />
               </svg>
-            </div>
-          </div>
+    </div>
+  </div>
           <label for="introText">Your idea</label>
           <textarea
             id="introText"
@@ -4759,7 +4759,7 @@
               accept=".txt,.md,text/plain"
               hidden
             /><span class="small" id="fileName"></span>
-          </div>
+  </div>
         </div>
         <div class="cover" role="group" aria-label="Add helpful details">
           <span class="cover-help">Add details:</span>
@@ -4779,7 +4779,7 @@
             Build my use case →
           </button>
         </div>
-      </section>
+</section>
 
       <!-- FORM LEFT + CHAT RIGHT -->
       <section id="view-shell" class="shell" hidden>
@@ -4812,10 +4812,10 @@
                 <path class="sidebar-chevron" d="m16 9-3 3 3 3" /></svg
               ><span class="sum-btn-label">Close form</span>
             </button>
-          </div>
+  </div>
           <div class="panel-in" id="panelIn"></div>
         </aside>
-        <div class="chat-col">
+  <div class="chat-col">
           <header class="chat-head" aria-label="AIRA assistant">
             <div class="bot-avatar" aria-hidden="true">
               <svg viewBox="0 0 180 150" aria-hidden="true" class="aira-svg">
@@ -4903,8 +4903,8 @@
           >
             <div class="chat-widgets-inner" id="chatWidgetsIn"></div>
           </div>
-          <div class="composer">
-            <div class="composer-in">
+    <div class="composer">
+      <div class="composer-in">
               <label for="composerText" class="sr-only">Message AIRA</label>
               <textarea
                 id="composerText"
@@ -4914,17 +4914,17 @@
               <button type="button" class="btn primary" id="composerSend">
                 Send
               </button>
-            </div>
+      </div>
             <p class="hintline">
               Anything you add here is read again, and new details are shown for
               you to confirm.
             </p>
-          </div>
-        </div>
-      </section>
+    </div>
+  </div>
+</section>
 
-      <!-- DONE -->
-      <section id="view-done" class="donewrap" hidden></section>
+<!-- DONE -->
+<section id="view-done" class="donewrap" hidden></section>
       <dialog id="airaQuick" class="aira-quick" aria-labelledby="quickTitle">
         <div class="quick-top">
           <strong id="quickTitle">Hi, I am AIRA</strong
@@ -4968,13 +4968,13 @@
           /><button type="submit" class="btn primary">Ask</button>
         </form>
       </dialog>
-      <div id="overlayHost"></div>
-      <div class="toast" id="toast" role="status" hidden></div>
-    </div>
+<div id="overlayHost"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+</div>
 
-    <script>
+<script>
       (() => {
-        /* ===== JazzWorld AIRA backend methodology engine (unchanged) ===== */
+  /* ===== JazzWorld AIRA backend methodology engine (unchanged) ===== */
         const AIRA_ENGINE = (() => {
           const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
           const round = (n, d = 4) => Number(Number(n).toFixed(d));
@@ -5039,16 +5039,16 @@
             "Control Validation / Testing",
           ];
 
-          // Impact main-factor relevance points.
+   // Impact main-factor relevance points.
           const impactPoints = {
             base: { business: 2, peopleData: 2, ai: 2 },
             data: { business: 0, peopleData: 2, ai: 1 },
             decision: { business: 1, peopleData: 2, ai: 2 },
             action: { business: 2, peopleData: 1, ai: 2 },
-          };
+   };
 
-          // 1.00 = normal emphasis, 1.25 = moderate, 1.50 = high.
-          // Multiple active dimensions add their increments and are capped at 2.00.
+   // 1.00 = normal emphasis, 1.25 = moderate, 1.50 = high.
+   // Multiple active dimensions add their increments and are capped at 2.00.
           const occurrenceModifiers = {
             data: {
               "Historical Occurrence": 1.0,
@@ -5095,9 +5095,9 @@
               "Foreseeable Misuse": 1.5,
               "Model / Data Susceptibility": 1.25,
             },
-          };
+   };
 
-          // Control profiles are percentages from the agreed methodology.
+   // Control profiles are percentages from the agreed methodology.
           const controlProfiles = {
             data: {
               "Preventive Controls": 25,
@@ -5135,8 +5135,8 @@
             Object.entries(obj).forEach(
               ([k, v]) => (out[k] = round(v / total, 6)),
             );
-            return out;
-          };
+     return out;
+   };
 
           const triageDimensions = (triage) => ({
             data: yes(triage?.sensitive),
@@ -5157,8 +5157,8 @@
               Object.keys(pts).forEach(
                 (k) => (pts[k] += impactPoints.action[k]),
               );
-            return normalizeObject(pts);
-          };
+     return normalizeObject(pts);
+   };
 
           const combineSubfactorWeights = (
             factorNames,
@@ -5173,9 +5173,9 @@
                 if (d[dim]) w += modifierTable[dim][name] - 1;
               });
               raw[name] = clamp(w, 1, 2);
-            });
-            return normalizeObject(raw);
-          };
+     });
+     return normalizeObject(raw);
+   };
 
           const getControlWeights = (triage) => {
             const d = triageDimensions(triage);
@@ -5187,9 +5187,9 @@
               raw[name] =
                 active.reduce((sum, k) => sum + controlProfiles[k][name], 0) /
                 active.length;
-            });
-            return normalizeObject(raw);
-          };
+     });
+     return normalizeObject(raw);
+   };
 
           const getWeightProfile = (triage) => ({
             methodologyVersion: "AIRA-DDA-1.0",
@@ -5226,8 +5226,8 @@
             return names.every((name) => {
               const n = Number(obj[name]);
               return Number.isFinite(n) && n >= 1 && n <= 5;
-            });
-          };
+     });
+   };
 
           const weightedAverage = (scores, weights, names) => {
             if (!validateScores(scores, names)) return null;
@@ -5271,16 +5271,16 @@
           const calculateRisk = (scores, triage) => {
             const weights = getWeightProfile(triage);
 
-            // Each impact main factor remains on a 1-5 scale.
+     // Each impact main factor remains on a 1-5 scale.
             const business = weightedAverage(
-              scores?.impact?.business,
+       scores?.impact?.business,
               normalizeObject(
                 Object.fromEntries(IMPACT_FACTORS.business.map((x) => [x, 1])),
               ),
               IMPACT_FACTORS.business,
             );
             const peopleData = weightedAverage(
-              scores?.impact?.peopleData,
+       scores?.impact?.peopleData,
               normalizeObject(
                 Object.fromEntries(
                   IMPACT_FACTORS.peopleData.map((x) => [x, 1]),
@@ -5289,7 +5289,7 @@
               IMPACT_FACTORS.peopleData,
             );
             const ai = weightedAverage(
-              scores?.impact?.ai,
+       scores?.impact?.ai,
               normalizeObject(
                 Object.fromEntries(IMPACT_FACTORS.ai.map((x) => [x, 1])),
               ),
@@ -5299,7 +5299,7 @@
             if ([business, peopleData, ai].some((v) => v == null))
               return { complete: false, weights };
 
-            // Dynamic main-factor weighting. Multiply by 3 to preserve the agreed 3-15 Impact scale.
+     // Dynamic main-factor weighting. Multiply by 3 to preserve the agreed 3-15 Impact scale.
             const impactScore =
               3 *
               (business * weights.impactMain.business +
@@ -5307,13 +5307,13 @@
                 ai * weights.impactMain.ai);
 
             const occurrence = weightedAverage(
-              scores?.likelihood?.occurrence,
-              weights.likelihood.occurrence,
+       scores?.likelihood?.occurrence,
+       weights.likelihood.occurrence,
               LIKELIHOOD_FACTORS.occurrence,
-            );
+     );
             const feasibility = weightedAverage(
-              scores?.likelihood?.feasibility,
-              weights.likelihood.feasibility,
+       scores?.likelihood?.feasibility,
+       weights.likelihood.feasibility,
               LIKELIHOOD_FACTORS.feasibility,
             );
             if ([occurrence, feasibility].some((v) => v == null)) {
@@ -5322,29 +5322,29 @@
                 weights,
                 impactScore: round(impactScore),
               };
-            }
+     }
 
-            // Two internal likelihood dimensions remain 1-5. Multiplying their average by 3
-            // preserves the agreed 3-15 Inherent Likelihood scale.
+     // Two internal likelihood dimensions remain 1-5. Multiplying their average by 3
+     // preserves the agreed 3-15 Inherent Likelihood scale.
             const inherentLikelihood = 3 * ((occurrence + feasibility) / 2);
 
             const controlStrength = weightedAverage(
-              scores?.controls,
-              weights.existingControls,
+       scores?.controls,
+       weights.existingControls,
               CONTROL_FACTORS,
-            );
+     );
             if (controlStrength == null) {
-              return {
+       return {
                 complete: false,
                 weights,
                 impactScore: round(impactScore),
                 inherentLikelihood: round(inherentLikelihood),
-              };
-            }
+       };
+     }
 
-            // Existing Control Strength is reverse-scored:
-            // 1 strong -> 60% of inherent likelihood; 5 weak/absent -> 100%.
-            // Floor at 3 to preserve the minimum of the 3-15 likelihood scale.
+     // Existing Control Strength is reverse-scored:
+     // 1 strong -> 60% of inherent likelihood; 5 weak/absent -> 100%.
+     // Floor at 3 to preserve the minimum of the 3-15 likelihood scale.
             const controlMultiplier = 0.5 + 0.1 * controlStrength;
             const residualLikelihood = Math.max(
               3,
@@ -5362,10 +5362,10 @@
               100,
             );
 
-            return {
+     return {
               complete: true,
               methodologyVersion: "AIRA-DDA-1.0",
-              weights,
+       weights,
               components: {
                 impact: {
                   business: round(business),
@@ -5385,30 +5385,30 @@
               inherentRiskScore: inherentRisk,
               residualRiskScore: residualRisk,
               residualRiskGovernance: riskLevel(residualRisk),
-            };
-          };
+     };
+   };
 
-          return {
+   return {
             methodologyVersion: "AIRA-DDA-1.0",
             factorSchema: {
               impact: IMPACT_FACTORS,
               likelihood: LIKELIHOOD_FACTORS,
               controls: CONTROL_FACTORS,
             },
-            getWeightProfile,
-            calculateRisk,
+     getWeightProfile,
+     calculateRisk,
             riskLevel,
-          };
-        })();
+   };
+ })();
 
-        // Available to the future hosted RAIO backend / reviewer integration.
+ // Available to the future hosted RAIO backend / reviewer integration.
         window.JazzWorldAIRAEngine = AIRA_ENGINE;
 
-        /* =====================================================================
-         * Lean conversational intake.
-         * Slot answers are filled by Jazz Gemma via the local API when available;
-         * keyword rules remain only as an offline fallback.
-         * ===================================================================== */
+  /* =====================================================================
+   * Lean conversational intake.
+   * Slot answers are filled by Jazz Gemma via the local API when available;
+   * keyword rules remain only as an offline fallback.
+   * ===================================================================== */
         const CFG = Object.assign(
           {
             // Same-origin when served by the API (Render/local :8000); otherwise local static on :8080 → API :8000.
@@ -5578,11 +5578,11 @@
           if (data.user) {
             if (data.user.name) PROFILE.name = data.user.name;
             if (data.user.businessUnit) PROFILE.unit = data.user.businessUnit;
-          }
-          return ACCESS_TOKEN;
-        }
+    }
+    return ACCESS_TOKEN;
+  }
         async function apiFetch(path, options = {}) {
-          await ensureAuth();
+    await ensureAuth();
           const headers = Object.assign(
             { "Content-Type": "application/json" },
             options.headers || {},
@@ -5590,23 +5590,23 @@
           if (ACCESS_TOKEN) headers.Authorization = "Bearer " + ACCESS_TOKEN;
           let response = await fetch(CFG.apiBase.replace(/\/$/, "") + path, {
             method: options.method || "GET",
-            headers,
+      headers,
             credentials: "include",
             body: options.body,
-          });
+    });
           if (response.status === 401) {
             ACCESS_TOKEN = "";
-            await ensureAuth();
+      await ensureAuth();
             headers.Authorization = "Bearer " + ACCESS_TOKEN;
             response = await fetch(CFG.apiBase.replace(/\/$/, "") + path, {
               method: options.method || "GET",
-              headers,
+        headers,
               credentials: "include",
               body: options.body,
-            });
-          }
-          return response;
-        }
+      });
+    }
+    return response;
+  }
         /** Map server session slots into the live left-hand form. */
         function applyServerSession(view, { renderChat = false } = {}) {
           if (!view) return;
@@ -6264,7 +6264,7 @@
           return Array.isArray(v) ? v.join(", ") : v;
         };
 
-        /* ---------- inference (Gemma via API, keyword fallback) ---------- */
+  /* ---------- inference (Gemma via API, keyword fallback) ---------- */
         function sameSlotValue(a, b) {
           if (Array.isArray(a) || Array.isArray(b)) {
             const A = Array.isArray(a) ? a : a ? [a] : [];
@@ -6313,7 +6313,7 @@
           if (cur.status !== "empty" && sameSlotValue(cur.value, value))
             return null;
           Object.assign(cur, {
-            value,
+        value,
             status,
             src,
             why:
@@ -6666,7 +6666,7 @@
           return changed;
         }
 
-        /* ---------- indicative risk assessment box (AIRA engine preview) ---------- */
+  /* ---------- indicative risk assessment box (AIRA engine preview) ---------- */
         function provisionalScores(fill) {
           const schema = AIRA_ENGINE.factorSchema;
           const n = fill == null ? 3 : fill;
@@ -6716,9 +6716,9 @@
           const tier = g.tier || "-";
           return `<div class="risk-box${mode === "review" ? " review-score" : ""}"><${title}>Risk assessment</${title}><p class="sub">Indicative result using provisional scores; RAIO confirms the final risk level.</p>${airaRiskMarkup(g.severity)}
       <div class="risk-detail"><div><span class="k">Tier</span><span class="v">${esc(tier)}</span></div></div></div>`;
-        }
+  }
 
-        /* ---------- early flags ---------- */
+  /* ---------- early flags ---------- */
         function flags() {
           const f = [],
             add = (level, title, why) => f.push({ level, title, why });
@@ -6821,7 +6821,7 @@
           };
           return `<div class="aira-risk-face"><div class="bot-avatar" data-aira-state="${state}" aria-hidden="true">${BOT_AVATAR_SVG}</div><div><span class="aira-risk-label aira-risk-${state}">${severity} risk · indicative</span><p class="risk-oneliner">${explanations[severity]}</p></div></div>`;
         }
-        /* ---------- chat plumbing ---------- */
+  /* ---------- chat plumbing ---------- */
         const BOT = { name: "AIRA", role: "AI Risk Assistant" };
         const BOT_AVATAR_SVG = `<svg viewBox="0 0 180 150" aria-hidden="true" class="aira-svg"><g class="aira-head"><path d="M29 105 C4 73 19 18 69 13 C122 5 149 37 148 76 L166 99 Q169 110 140 108 C113 138 57 135 29 105" fill="#e43a89" stroke="#ff75b5" stroke-width="2"/><ellipse cx="83" cy="71" rx="51" ry="42" fill="#260b28"/><g class="aira-eyes"><ellipse cx="65" cy="65" rx="9" ry="12" fill="#fff0fc"/><ellipse cx="104" cy="65" rx="9" ry="12" fill="#fff0fc"/><g class="aira-pupils" fill="#30102f"><ellipse cx="67" cy="68" rx="4" ry="6"/><ellipse cx="106" cy="68" rx="4" ry="6"/></g></g><path class="aira-mouth" d="M72 89 Q84 101 96 89" fill="none" stroke="#ff72b1" stroke-width="4" stroke-linecap="round"/><path class="aira-brows" d="M55 47 L73 43 M95 43 L113 47" fill="none" stroke="#ffb8db" stroke-width="3" stroke-linecap="round"/></g><g fill="#e43a89" stroke="#ff75b5"><rect x="30" y="119" width="28" height="19" rx="9"/><rect class="aira-hand" x="112" y="119" width="28" height="19" rx="9"/></g><path d="M157 18 L160 27 L169 30 L160 33 L157 42 L154 33 L145 30 L154 27Z" fill="#ff97ca" class="aira-spark"/></svg>`;
         const chat = $("#chat"),
@@ -6915,7 +6915,7 @@
           toBottom();
         };
 
-        /* ---------- flow ---------- */
+  /* ---------- flow ---------- */
         async function acceptInferredDrafts() {
           const inf = active().filter((s) => st(s.id).status === "inferred");
           if (!inf.length) return [];
@@ -7127,7 +7127,7 @@
           return touched;
         }
         async function ask(s) {
-          clearWidget();
+    clearWidget();
           S.askingId = s.id;
           S.askedIds.add(s.id);
           focusFormGroup(s.id);
@@ -7422,11 +7422,11 @@
                 go();
               }
             };
-          }
-          focusFirst(w);
-        }
+    }
+    focusFirst(w);
+  }
         async function afterChange() {
-          renderPanel();
+    renderPanel();
           // Fields unlocked by screening/category: refill from the original description only.
           const filled = await fillRemainingFromDescription({ fresh: false });
           if (filled.length) {
@@ -7443,8 +7443,8 @@
               "coach",
             );
           }
-          return step();
-        }
+    return step();
+  }
         const fromDescription = (s) => {
           const src = st(s.id).src;
           return src === "description" || src === "llm";
@@ -7607,7 +7607,7 @@
           };
         }
 
-/* ---------- live summary panel ---------- */
+  /* ---------- live summary panel ---------- */
         const GROUPS = [
           ["about", "Use case"],
           ["value", "Business value"],
@@ -7803,10 +7803,10 @@
             S.editing = null;
             clearWidget();
             enqueue(afterChange);
-          }
-        });
+    }
+  });
 
-        /* ---------- review, submit, done ---------- */
+  /* ---------- review, submit, done ---------- */
         function sectionsHtml() {
           return GROUPS.map(([g, title]) => {
             const rows = SLOTS.filter(
@@ -7818,7 +7818,7 @@
                   `<div class="row"><div class="label">${esc(s.label)}</div><div class="val">${esc(fmt(s))}</div></div>`,
               )
               .join("");
-            return `<details class="sec review-details"><summary class="sec-head"><h3>${title}</h3><span class="review-toggle-hint">Click to preview</span></summary><div class="sec-body">${body}</div></details>`;
+      return `<details class="sec review-details"><summary class="sec-head"><h3>${title}</h3><span class="review-toggle-hint">Click to preview</span></summary><div class="sec-body">${body}</div></details>`;
           }).join("");
         }
         function requestBoxHtml(duplicate) {
@@ -7948,7 +7948,7 @@
       </div>
       <p class="done-empty">Reach out to this business owner if you want to align before RAIO review.</p>
     </div>`;
-        }
+  }
         function shortDescription(text, max = 160) {
           const raw = String(text || "")
             .replace(/\s+/g, " ")
@@ -8819,11 +8819,11 @@
             spendingToDate: V("spendingToDate"),
             hoursSaved: V("hoursSaved"),
           };
-          return out;
-        }
-        // Configure this endpoint in the deployed portal. The backend should use the
-        // authenticated requester's email and the configured Governance & Compliance
-        // approver email, then email both recipients the referral number and full details.
+    return out;
+  }
+  // Configure this endpoint in the deployed portal. The backend should use the
+  // authenticated requester's email and the configured Governance & Compliance
+  // approver email, then email both recipients the referral number and full details.
         const SUBMISSION_ENDPOINT =
           CFG.submissionEndpoint ||
           (CFG.apiBase ? CFG.apiBase.replace(/\/$/, "") + "/submissions" : "");
@@ -8886,15 +8886,15 @@
                 err.message ||
                   "Could not submit to the portal service. Please try again.",
               );
-              return;
-            }
-          }
+        return;
+      }
+    }
           try {
             window.dispatchEvent(
               new CustomEvent("aira:submission-ready", { detail: pl }),
             );
           } catch (e) {}
-          // Prototype history is browser-local. A hosted backend should perform the authoritative cross-user check.
+    // Prototype history is browser-local. A hosted backend should perform the authoritative cross-user check.
           try {
             const prior = readPriorSubmissions();
             prior.push({
@@ -8948,9 +8948,9 @@
           $("#printBtn").onclick = () => window.print();
           $("#newBtn").onclick = () => location.reload();
           $("#restart").hidden = true;
-        }
+  }
 
-        /* ---------- start + composer ---------- */
+  /* ---------- start + composer ---------- */
         let toastT;
         function toast(m) {
           const t = $("#toast");
@@ -9128,7 +9128,7 @@
             let usedServer = false;
             try {
               if (CFG.apiBase) {
-                await ensureAuth();
+          await ensureAuth();
                 const view = await openServerSession(S.text);
                 usedServer = true;
                 LAST_EXTRACTOR = view.extractor || "llm";
@@ -9139,7 +9139,7 @@
                 return step();
               }
             } catch (err) {
-              console.warn(err);
+        console.warn(err);
               toast(
                 err.message ||
                   "Could not reach the AI service. Using offline mode.",
@@ -9166,9 +9166,9 @@
                   : `Thanks. I couldn't pick out much from that, so I'll ask a few short questions.`,
               );
             }
-            return step();
-          });
-        };
+      return step();
+    });
+  };
 
         /* ---------- AIRA mini guide: short, friendly answers about using AIRA ---------- */
         const GD_START = [
@@ -10036,7 +10036,7 @@
             if (!airaBusy) setAiraChat(airaRest, airaRestText);
           }, 1600);
         });
-      })();
-    </script>
-  </body>
+})();
+</script>
+</body>
 </html>

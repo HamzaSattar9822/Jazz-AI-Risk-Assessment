@@ -11,9 +11,10 @@ metadata:
     # Prefer sticking to one endpoint while we run a single replica.
     haproxy.router.openshift.io/balance: source
 spec:
-  # Host is optional — OpenShift assigns one if omitted.
-  # Expected pattern on this cluster:
-  #   jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk
+  # apps.* hostname route. Canonical aims.jazz.com.pk is a separate Route
+  # named "aims" (custom ADCS cert applied via ./openshift/apply-aims-tls.sh).
+  # Host on this route is cluster-assigned; do not set aims.jazz.com.pk here
+  # (RBAC blocks custom hosts on this object).
   to:
     kind: Service
     name: jazz-ai-risk-assessment

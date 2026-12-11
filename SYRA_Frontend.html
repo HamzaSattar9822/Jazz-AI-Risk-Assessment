@@ -8166,6 +8166,8 @@ body.auth-required #app {
           screenHint: {},
           screenCue: {},
           screenIntroShown: false,
+          adaptiveAnswers: null,
+          riskProfileConfirmed: false,
         };
         const TOOLS = [
           [/microsoft copilot|copilot/, "Microsoft Copilot"],
@@ -10203,14 +10205,32 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
         function provisionalScores() {
           return rpScores().scores;
         }
+        /** Conditional Yes/No follow-ups required for submit (even though marked auto/derived). */
+        function requiredConditionalSlots() {
+          return [BY.dataExternal, BY.humanReview, BY.autonomy].filter(
+            (s) => s && (!s.when || s.when()) && !has(s.id),
+          );
+        }
+        function riskProfileReady() {
+          const needed = RP.filter((r) => !r.when || r.when());
+          return (
+            needed.length > 0 &&
+            needed.every((r) => lv(r.id) != null) &&
+            !!S.riskProfileConfirmed
+          );
+        }
         function screeningReady() {
-          const qs = active().filter((s) => SCREENING_SLOTS.includes(s.id));
-          return qs.length > 0 && qs.every((s) => has(s.id));
+          return riskProfileReady();
+        }
+        function intakeReadyForSubmit() {
+          deriveLegacy();
+          if (active().some((s) => !has(s.id))) return false;
+          if (requiredConditionalSlots().length) return false;
+          if (!riskProfileReady()) return false;
+          return !!runIndicativeRisk();
         }
         function runIndicativeRisk() {
-          if (!screeningReady()) return null;
-          // Adaptive path gathers facts only — do not invent indicative residual scores from RP chips.
-          if (S.adaptiveAnswers && S.adaptiveAnswers.answers) return null;
+          if (!riskProfileReady()) return null;
           deriveLegacy();
           const m = rpScores();
           const result = AIRA_ENGINE.calculateRiskV2(m.scores, m.intensity, m.floors);
@@ -10222,13 +10242,14 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           const title = mode === "review" ? "h2" : "h3";
           const preview = runIndicativeRisk();
           if (!preview) {
-            return `<div class="risk-box pending${mode === "review" ? " review-score" : ""}"><${title}>Risk assessment</${title}><p class="sub">Confirm your risk profile to see the indicative tier.</p>
-        <div class="risk-detail"><div><span class="k">Tier</span><span class="v">Pending</span></div></div></div>`;
+            return `<div class="risk-box pending${mode === "review" ? " review-score" : ""}"><${title}>Risk assessment</${title}><p class="sub">Confirm your risk profile to see the indicative score and tier.</p>
+        <div class="risk-detail"><div><span class="k">Score</span><span class="v">Pending</span></div><div><span class="k">Tier</span><span class="v">Pending</span></div></div></div>`;
           }
           const g = preview.result.residualRiskGovernance || {};
           const tier = g.tier || "-";
+          const score = preview.result.residualRiskScore;
           return `<div class="risk-box${mode === "review" ? " review-score" : ""}"><${title}>Risk assessment</${title}><p class="sub">Indicative result using provisional scores; RAIO confirms the final risk level.</p>${airaRiskMarkup(g.severity)}
-      <div class="risk-detail"><div><span class="k">Tier</span><span class="v">${esc(tier)}</span></div></div></div>`;
+      <div class="risk-detail"><div><span class="k">Score</span><span class="v">${esc(String(score))}<small>/100</small></span></div><div><span class="k">Tier</span><span class="v">${esc(tier)}</span></div></div></div>`;
         }
 
         /* ---------- early flags ---------- */
@@ -10573,8 +10594,25 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
             if (S.askingId === next.id && $('.widget[data-kind="ask"]')) return;
             return ask(next);
           }
-          // Last phase: the requester confirms the screening answers Syra drafted.
-          if (active().some((s) => SCREENING_SLOTS.includes(s.id) && st(s.id).status === "empty")) return askScreening();
+          // Last phase: risk-profile cards (also after adaptive facts — placeholders are not enough).
+          if (!riskProfileReady()) {
+            const needsProfile = SCREENING_SLOTS.some((id) => {
+              const val = V(id);
+              return (
+                st(id).status === "empty" ||
+                val === "Captured via adaptive intake" ||
+                lv(id) == null
+              );
+            });
+            if (needsProfile || !S.riskProfileConfirmed) return askScreening();
+          }
+          // Required Yes/No follow-ups (outside provider / human review / autonomy).
+          deriveLegacy();
+          const missingCond = requiredConditionalSlots();
+          if (missingCond.length) {
+            if (S.askingId === missingCond[0].id && $('.widget[data-kind="ask"]')) return;
+            return ask(missingCond[0]);
+          }
           return complete();
         }
         function scrHighlight(sentence, cue) {
@@ -10634,32 +10672,29 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
             onComplete: (result) => {
               w.remove();
               S.adaptiveAnswers = result;
+              S.riskProfileConfirmed = false;
               const nCore = 8;
               const nFollow = (result.visibleFollowups || []).length;
               bubble(
                 "user",
-                `Adaptive intake confirmed<br><span class="small">${nCore} core · ${nFollow} follow-up${nFollow === 1 ? "" : "s"} · screening bridge only (no residual score here)</span>`,
+                `Adaptive intake confirmed<br><span class="small">${nCore} core · ${nFollow} follow-up${nFollow === 1 ? "" : "s"} · next: risk profile for indicative score</span>`,
               );
               enqueue(async () => {
-                for (const id of SCREENING_SLOTS) {
-                  markScreenAnswered(id);
-                  Object.assign(st(id), {
-                    value: "Captured via adaptive intake",
-                    status: "confirmed",
-                    src: "adaptive",
-                    why: "C1–C8 / F1–F9",
-                  });
-                }
+                // Keep adaptive facts for screening bridge, but do not fake risk-profile answers.
                 deriveLegacyFromAdaptive(result.screening || {});
-                renderPanel(SCREENING_SLOTS.concat(["sensitive", "decision", "action"]));
-                return afterChange();
+                renderPanel(["sensitive", "decision", "action", "dataExternal", "humanReview", "autonomy"]);
+                // Classic risk-profile cards produce the indicative residual score/tier.
+                return askScreening();
               });
             },
           });
           toBottom();
         }
         async function askScreening() {
-          if (adaptiveIntakeEnabled()) return askAdaptiveScreening();
+          // Adaptive once for facts; then classic risk-profile cards for indicative score.
+          if (adaptiveIntakeEnabled() && !(S.adaptiveAnswers && S.adaptiveAnswers.answers)) {
+            return askAdaptiveScreening();
+          }
           if ($('.widget[data-kind="screening"]')) return;
           clearWidget();
           S.askingId = null;
@@ -10844,8 +10879,9 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
               }
               S.rpPick = {};
               S.asked = Math.max(0, S.asked - ids.length + 1); // one step, not twenty questions
+              S.riskProfileConfirmed = true;
               deriveLegacy();
-              renderPanel(ids);
+              renderPanel(ids.concat(["sensitive", "decision", "action", "dataExternal", "humanReview", "autonomy"]));
               return afterChange();
             });
           };
@@ -11632,10 +11668,24 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           return `That's everything I need. All ${total} fields are filled${detail}.${check}`;
         }
         async function complete() {
+          deriveLegacy();
+          if (!intakeReadyForSubmit()) {
+            const miss = requiredConditionalSlots();
+            if (!riskProfileReady()) return askScreening();
+            if (miss.length) return ask(miss[0]);
+            const empty = active().filter((s) => !has(s.id));
+            if (empty.length) return ask(empty[0]);
+            return;
+          }
           S.askingId = null;
           clearWidget();
           renderPanel();
-          const readyText = "All done! Review your answers, then submit.";
+          const preview = runIndicativeRisk();
+          const tier = preview && preview.result.residualRiskGovernance
+            ? preview.result.residualRiskGovernance.tier
+            : "—";
+          const score = preview ? preview.result.residualRiskScore : "—";
+          const readyText = `All done! Indicative risk <b>${esc(String(score))}/100</b> · <b>${esc(String(tier))}</b>. Review your answers, then submit.`;
           if (S.readyPart && S.readyPart.isConnected) {
             S.readyPart.innerHTML = readyText;
           } else {
@@ -11651,6 +11701,19 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
             const button = $("button", w);
             button.disabled = true;
             try {
+              if (!intakeReadyForSubmit()) {
+                toast(
+                  "Still needed: " +
+                    [
+                      ...requiredConditionalSlots().map((s) => s.label),
+                      ...active().filter((s) => !has(s.id)).map((s) => s.label),
+                      !riskProfileReady() ? "Risk profile" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(", "),
+                );
+                return step();
+              }
               await openReviewForm();
             } finally {
               if (button.isConnected) button.disabled = false;
@@ -11663,6 +11726,21 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
         /* ---------- read-only pre-submission review (opens before Submit) ---------- */
         async function openReviewForm() {
           if (S.done) return;
+          deriveLegacy();
+          if (!intakeReadyForSubmit()) {
+            const miss = [
+              ...requiredConditionalSlots().map((s) => s.label),
+              ...active().filter((s) => !has(s.id)).map((s) => s.label),
+              !riskProfileReady() ? "Risk profile confirmation" : "",
+            ].filter(Boolean);
+            toast("Still needed: " + miss.join(", "));
+            if (!riskProfileReady()) return askScreening();
+            const cond = requiredConditionalSlots();
+            if (cond.length) return ask(cond[0]);
+            const empty = active().filter((s) => !has(s.id));
+            if (empty.length) return ask(empty[0]);
+            return;
+          }
           const previous = document.getElementById("airaReviewForm");
           if (previous) previous.remove();
           const dialog = document.createElement("dialog");
@@ -11685,7 +11763,7 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
             if (!fields.length) return "";
             return `<section><h4>${esc(title)}</h4><dl class="review-field-list">${fields.map(slot => `<div><dt>${esc(slot.label)}${["description", "llm", "auto"].includes(st(slot.id).src) || st(slot.id).status === "inferred" ? ' <small class="review-ai-tag">Filled by AI</small>' : ""}</dt><dd>${editorFor(slot)}</dd></div>`).join("")}</dl></section>`;
           }).join("");
-          dialog.innerHTML = `<header><div><nav class="review-progress" aria-label="Request progress"><span class="done">1. Answer</span><span class="current" aria-current="step">2. Review</span><span>3. Submit</span></nav><h2 id="airaReviewTitle">Review use case record</h2><p class="review-subtitle">Check your answers, then submit for AIRA scoring.</p></div><button type="button" class="btn small ghost" data-review-close aria-label="Close review form">✕</button></header><div class="review-risk-body"><div class="review-filled-form"><div class="review-filled-content">${filledGroups}</div></div><section class="review-risk-similarity"><div class="review-section-title"><h3>Similarity check</h3><span class="review-count">Prior submissions</span></div><div class="review-similarity-result"><span class="review-field-label">Similarity score</span><p data-review-similarity role="status">Checking for similar submissions…</p><dl class="review-field-list review-match-details" data-review-match hidden></dl></div></section></div><footer><button type="button" class="btn ghost" data-review-close>← Back to answers</button><button type="button" class="btn primary" data-review-submit disabled>Submit →</button></footer>`;
+          dialog.innerHTML = `<header><div><nav class="review-progress" aria-label="Request progress"><span class="done">1. Answer</span><span class="current" aria-current="step">2. Review</span><span>3. Submit</span></nav><h2 id="airaReviewTitle">Review use case record</h2><p class="review-subtitle">Check your answers and indicative risk, then submit.</p></div><button type="button" class="btn small ghost" data-review-close aria-label="Close review form">✕</button></header><div class="review-risk-body"><div class="review-filled-form"><div class="review-filled-content">${filledGroups}</div></div><section class="review-risk-similarity"><div class="review-section-title"><h3>Indicative risk</h3></div>${riskAssessmentHtml("review")}</section><section class="review-risk-similarity"><div class="review-section-title"><h3>Similarity check</h3><span class="review-count">Prior submissions</span></div><div class="review-similarity-result"><span class="review-field-label">Similarity score</span><p data-review-similarity role="status">Checking for similar submissions…</p><dl class="review-field-list review-match-details" data-review-match hidden></dl></div></section></div><footer><button type="button" class="btn ghost" data-review-back>← Back to answers</button><button type="button" class="btn primary" data-review-submit disabled>Submit →</button></footer>`;
           document.body.append(dialog);
           dialog.showModal();
           dialog.querySelectorAll("[data-review-close]").forEach(b => b.onclick = () => dialog.close());
@@ -11717,6 +11795,18 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           };
 
           dialog.querySelectorAll("[data-review-close]").forEach(b => b.addEventListener("click", saveReviewEdits));
+          const backBtn = dialog.querySelector("[data-review-back]");
+          if (backBtn) {
+            backBtn.addEventListener("click", () => {
+              saveReviewEdits();
+              dialog.close();
+              const miss = requiredConditionalSlots();
+              if (!riskProfileReady()) return askScreening();
+              if (miss.length) return ask(miss[0]);
+              const empty = active().filter((s) => !has(s.id));
+              if (empty.length) return ask(empty[0]);
+            });
+          }
           const status = dialog.querySelector("[data-review-similarity]");
           const button = dialog.querySelector("[data-review-submit]");
           const local = findClosestSubmission();
@@ -13259,10 +13349,9 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
               answers: S.adaptiveAnswers.answers,
               visibleFollowups: S.adaptiveAnswers.visibleFollowups || [],
               screeningBridge: S.adaptiveAnswers.screening || null,
-              scoresCalculated: false,
+              scoresCalculated: !!rpPrev,
             };
-            out.riskProfile = { mode: "adaptive", note: "Risk-profile chips skipped; facts captured via adaptive C1–F9." };
-          } else {
+          }
           out.riskProfile = Object.fromEntries(
             RP.filter((r) => !r.when || r.when()).map((r) => [
               r.id,
@@ -13275,7 +13364,6 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
               },
             ]),
           );
-          }
           if (rpPrev)
             out.governance.indicativeRisk = {
               methodologyVersion: rpPrev.result.methodologyVersion,
@@ -13309,10 +13397,28 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
         async function submit() {
           const duplicate = findClosestSubmission();
           // Similarity is informational only — never block submit.
-          const miss = active().filter((s) => !has(s.id));
-          if (miss.length) {
+          deriveLegacy();
+          const miss = [
+            ...active().filter((s) => !has(s.id)),
+            ...requiredConditionalSlots(),
+          ];
+          if (!riskProfileReady() || miss.length || !runIndicativeRisk()) {
             $("#overlayHost").innerHTML = "";
-            toast("Still needed: " + miss.map((s) => s.label).join(", "));
+            const labels = [
+              ...miss.map((s) => s.label),
+              !riskProfileReady() ? "Risk profile" : "",
+            ].filter(Boolean);
+            toast(
+              "Still needed: " +
+                (labels.length ? labels.join(", ") : "risk profile confirmation"),
+            );
+            const dialog = document.getElementById("airaReviewForm");
+            if (dialog) dialog.close();
+            if (!riskProfileReady()) return askScreening();
+            if (requiredConditionalSlots().length)
+              return ask(requiredConditionalSlots()[0]);
+            if (active().filter((s) => !has(s.id)).length)
+              return ask(active().filter((s) => !has(s.id))[0]);
             return;
           }
           const d = new Date();

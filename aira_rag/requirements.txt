@@ -1,0 +1,8 @@
+# Runtime. The corporate LLM client and the test server use the Python standard library only
+# (no fastapi / uvicorn / httpx / openai needed). Python 3.10+.
+numpy
+openpyxl==3.1.5              # .xlsx ingestion
+python-docx==1.1.2           # .docx ingestion
+pypdf==5.1.0                 # .pdf ingestion
+sentence-transformers>=3.0   # LOCAL embedding model (unchanged from the original RAG)
+torch                        # CPU build is fine (install from your internal mirror)

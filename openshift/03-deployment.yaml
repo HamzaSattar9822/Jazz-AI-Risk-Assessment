@@ -30,12 +30,10 @@ spec:
               value: "8000"
             - name: PYTHONUNBUFFERED
               value: "1"
-            # /tmp is ephemeral (pod restart wipes data). /data PVC exists but is root-owned
-            # and not writable under restricted-v2 (fsGroup alone does not fix Huawei CSI).
-            # Keep /tmp until platform chowns the PVC for UID 1001480000, then switch to:
-            # sqlite:////data/aira.db
+            # Persist submissions across redeploy on PVC aira-db (mounted at /data).
+            # /tmp is ephemeral and must not be used for production intake data.
             - name: DATABASE_URL
-              value: sqlite:////tmp/aira.db
+              value: sqlite:////data/aira.db
             - name: JWT_EXPIRE_MINUTES
               value: "720"
             - name: MAIL_PROVIDER
@@ -100,10 +98,12 @@ spec:
               value: "true"
             - name: RAG_ENABLED
               value: "true"
+            - name: RAG_ENGINE
+              value: "aira"
             - name: RAG_INDEX_PATH
               value: knowledge_base/aira_knowledge.sqlite3
             - name: RAG_TOP_K
-              value: "5"
+              value: "4"
             - name: RAG_MIN_TERM_COVERAGE
               value: "1"
             - name: RAG_TIMEOUT_SECONDS
@@ -148,6 +148,9 @@ spec:
       securityContext:
         runAsNonRoot: true
         # Must be inside the project supplemental-groups range (ai-risk: 1001480000/10000).
+        runAsUser: 1001480000
+        runAsGroup: 1001480000
         fsGroup: 1001480000
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault

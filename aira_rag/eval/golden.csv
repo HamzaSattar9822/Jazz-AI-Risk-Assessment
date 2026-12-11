@@ -1,0 +1,46 @@
+id,question,kind,expect_source,expect_heading,expect_text
+Q01,What does AI By Us mean?,answerable,Standard,,AI By Us.*builds
+Q02,Define AI Against Us,answerable,Standard,,AI Against Us.*maliciously
+Q03,What is the difference between AI For Us and AI By Us?,answerable,Standard,,AI For Us|AI By Us
+Q04,How many weighting points does Data = Yes add to People & Data impact?,answerable,,,Data = Yes.*People & Data: 2
+Q05,What are the permitted risk treatment options?,answerable,Standard,,Avoid.*Transfer
+Q06,"What are the three data, decision and action screening questions?",answerable,Standard,,Dimension: Data.*Dimension: Decision
+Q07,When must an AI risk assessment be repeated?,answerable,Standard,,repeated when a significant change
+Q08,How often must AI risk assessments be performed?,answerable,Standard,,risk-based intervals
+Q09,What is the current methodology version?,answerable,V3.1,,AIRA-DDA-3.0
+Q10,What is the URL pattern for the link to the validated assessment?,answerable,Field_Reference,,submissions/\{referenceId\}
+Q11,What does question C1 in the question bank ask?,answerable,Question_Bank,,ID: C1.*What will the AI do
+Q12,Which intake question asks whether information can go outside Pakistan?,answerable,Question_Bank,,Outside Pakistan
+Q13,When is follow-up question F2 shown?,answerable,Question_Bank,,F2.*external AI
+Q14,What is the control weight for preventive controls when Data is Yes?,answerable,V3.1,,Preventive Controls.*Data = Yes: 25
+Q15,What score range is Tier 3 High?,answerable,,,60–79
+Q16,Who approves a Tier 4 Critical residual risk?,answerable,,,Tier 4.*(C-Suite|Executive|CXO)
+Q17,What is the formula for the risk score?,answerable,,,\(\(Impact × Likelihood\) / 225\) × 100
+Q18,How is inherent likelihood calculated?,answerable,Standard,,Inherent Likelihood.*3 ×
+Q19,Which ISO 42001 clause requires an AI risk assessment process?,answerable,GRC,,6\.1\.2
+Q20,What does clause 8.2 require regarding AI risk assessments?,answerable,GRC,,8\.2.*planned intervals
+Q21,What is the minimum tier for a severe legal or regulatory consequence?,answerable,V3.1,,Severe legal.*Minimum tier: 4
+Q22,What does a control strength rating of 5 mean?,answerable,,,5 — Ineffective|reverse-scored|Existing Control Strength: 5
+Q23,What does an impact score of 5 for business criticality mean?,answerable,,,Business-critical or mission-critical
+Q24,What format does the AIRA reference ID follow?,answerable,Field_Reference,,AIRA-YYYYMMDD-XXXXX
+Q25,What values can the severity dropdown take?,answerable,Field_Reference,,Severity Low/Medium/High/Critical
+Q26,Which business units are in the dropdown?,answerable,Field_Reference,,"Compliance, CRA"
+Q27,Can risk acceptance override legal or regulatory requirements?,answerable,Standard,,must not override mandatory legal
+Q28,What must a risk treatment plan include?,answerable,Standard,Treatment Plan Content,Risk Owner and Treatment Owner
+Q29,What is AIRA-IA-05 about?,answerable,Standard,AIRA-IA-05,vulnerab
+Q30,Who is the policy owner of the AIRA standard?,answerable,Standard,,Policy Owner
+Q31,What happens to the impact weights when Action = Yes?,answerable,Standard,,Action = Yes
+Q32,How long is the AIMS request ID and can it be changed?,answerable,Field_Reference,,immutable
+Q33,what are the risk tiers and who approves each one,answerable,,,Tier 2.*(Line Manager|Head of Department)
+Q34,explain residual risk,answerable,,,[Rr]esidual
+Q35,What manager level applies to a residual risk score of 70?,answerable,,,60–79.*L5
+Q36,What does a score of 4 for Financial Exposure mean in the calculator?,answerable,BACKEND,,"Significant loss, revenue impact"
+Q37,Which options can I choose for Business Unit?,answerable,,,Teknosys
+Q38,What does reverse scoring mean for control strength in the calculator?,answerable,,,1 = strong
+X01,What is the weather in Lahore today?,unanswerable,,,
+X02,Who won the cricket world cup?,unanswerable,,,
+X03,What is the refund policy for Jazz data packages?,unanswerable,,,
+X04,How do I reset my email password?,unanswerable,,,
+X05,What is the salary band for L5 managers?,unanswerable,,,
+X06,What is the approved AI budget for 2027?,unanswerable,,,
+X07,What is the capital of France?,unanswerable,,,

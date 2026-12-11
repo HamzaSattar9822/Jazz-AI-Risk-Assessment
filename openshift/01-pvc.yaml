@@ -8,6 +8,9 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
+  # huawei-csi (default) mounts root-owned and is not writable under restricted-v2.
+  # kasten-sc respects fsGroup so SQLite can persist at /data/aira.db across redeploys.
+  storageClassName: kasten-sc
   resources:
     requests:
       storage: 1Gi

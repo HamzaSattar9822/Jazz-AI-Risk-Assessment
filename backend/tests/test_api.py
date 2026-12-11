@@ -194,7 +194,14 @@ def test_portal_payload_is_accepted(client):
                 "hoursSaved": "960",
             },
         },
-        "governance": {"indicativeRouting": ["this is ignored"]},
+        "governance": {
+            "indicativeRouting": ["this is ignored"],
+            "indicativeRisk": {
+                "residualRiskScore": 42,
+                "finalSeverity": "Medium",
+                "tier": "Tier 2",
+            },
+        },
     }
     created = client.post("/api/v1/submissions", headers=headers, json=payload)
     assert created.status_code == 201, created.text
@@ -204,6 +211,16 @@ def test_portal_payload_is_accepted(client):
     assert "Cybersecurity" in body["routing"]
     assert "this is ignored" not in body["routing"]
     assert body["payload"]["submittedGovernance"]["indicativeRouting"] == ["this is ignored"]
+    assert body["residualRiskScore"] == 42
+    assert body["residualRiskGovernance"]["tier"] == "Tier 2"
+    assert body["residualRiskGovernance"]["indicative"] is True
+    assert body["payload"]["governance"]["indicativeRisk"]["residualRiskScore"] == 42
+
+    listed = client.get("/api/v1/submissions", headers=headers)
+    assert listed.status_code == 200, listed.text
+    row = next(r for r in listed.json()["requests"] if r["referenceId"] == "SYRA-20261005-PORT1")
+    assert row["residualRiskScore"] == 42
+    assert row["residualRiskTier"] == "Tier 2"
 
     replay = client.post(
         "/api/v1/submissions",

@@ -17,6 +17,11 @@ class MessageIn(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
 
 
+class RagAskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    mode: str = "hybrid"
+
+
 class ConfirmIn(BaseModel):
     slotIds: list[str] | None = None
 

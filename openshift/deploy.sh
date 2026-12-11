@@ -95,7 +95,7 @@ if [[ -n "${ROUTE_HOST}" ]]; then
   echo "  Route:   https://${ROUTE_HOST}/"
 fi
 echo "  Image:   ${FULL_IMAGE}"
-echo "  DB PVC:  aira-db  (sqlite at /data/aira.db)"
+echo "  DB PVC:  aira-db  (persistent sqlite at /data/aira.db — survives redeploy)"
 echo
 echo "Entra: ensure Redirect URI is registered:"
 echo "  https://${PUBLIC_HOST}/api/v1/auth/oidc/callback"

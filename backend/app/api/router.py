@@ -20,6 +20,7 @@ from app.schemas import (
     MailTestIn,
     MessageIn,
     OfficialCalculateIn,
+    RagAskIn,
     SessionCreate,
     SubmissionIn,
     TriageIn,
@@ -415,6 +416,25 @@ def submit_intake(session_id: str, user: User = Depends(current_user), db: Sessi
     draft.submission_reference = row.reference_id
     db.commit()
     return public_submission(get_visible(db, user, row.reference_id), match)
+
+
+@router.post("/rag/ask")
+def rag_ask(body: RagAskIn, user: User = Depends(current_user)):
+    """SYRA support-agent knowledge ask (corporate aira_rag when RAG_ENGINE=aira)."""
+    settings = get_settings()
+    if not (settings.feature_rag_enabled and settings.rag_enabled):
+        raise HTTPException(status_code=404, detail="RAG is not enabled.")
+    from app.rag.service import answer_question
+
+    result = answer_question(body.question, settings)
+    return {
+        "answer": result.get("answer"),
+        "sources": result.get("sources") or [],
+        "grounded": bool(result.get("grounded")),
+        "mode": result.get("mode"),
+        "engine": result.get("engine") or settings.rag_engine,
+        "timing": result.get("timing"),
+    }
 
 
 @router.post("/submissions", status_code=201)

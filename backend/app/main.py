@@ -73,13 +73,42 @@ def _framework_json() -> Path | None:
     return None
 
 
+def _ensure_sqlite_parent_writable(database_url: str) -> None:
+    """Fail fast if SQLite cannot create its file (e.g. PVC mounted read-only/root-owned)."""
+    if not database_url.startswith("sqlite:///"):
+        return
+    raw = database_url.removeprefix("sqlite:///")
+    if raw in {"", ":memory:"} or raw.startswith(":memory:"):
+        return
+    db_path = Path(raw)
+    parent = db_path.parent
+    try:
+        parent.mkdir(parents=True, exist_ok=True)
+        probe = parent / ".aira_write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+    except OSError as exc:
+        raise RuntimeError(
+            f"SQLite path is not writable: {parent}. "
+            "On OpenShift the aira-db PVC at /data must be writable by UID 1001480000 "
+            f"(DATABASE_URL={database_url}). Original error: {exc}"
+        ) from exc
+    logger.info("SQLite database file path ready at %s", db_path)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    _ensure_sqlite_parent_writable(settings.database_url)
     Base.metadata.create_all(bind=engine)
     ensure_schema(engine)
     with SessionLocal() as db:
         seed_users(db)
-    logger.info("JazzWorld AI approval API ready (%s)", METHODOLOGY_VERSION)
+    logger.info(
+        "JazzWorld AI approval API ready (%s) database=%s",
+        METHODOLOGY_VERSION,
+        settings.database_url,
+    )
     yield
 
 
@@ -143,10 +172,14 @@ def create_app() -> FastAPI:
             "ragEnabled": bool(
                 settings.feature_rag_enabled and settings.rag_enabled
             ),
+            "ragEngine": settings.rag_engine if settings.feature_rag_enabled else None,
             "ragIndexReady": bool(
                 settings.feature_rag_enabled
                 and settings.rag_enabled
-                and rag_index.is_file()
+                and (
+                    (settings.rag_engine or "").lower() == "aira"
+                    or rag_index.is_file()
+                )
             ),
             "mail": mail,
         }

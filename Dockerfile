@@ -20,7 +20,8 @@ RUN python -m app.rag.ingest
 RUN mkdir -p /data && chmod 0777 /data
 
 ENV PYTHONUNBUFFERED=1
-ENV DATABASE_URL=sqlite:////tmp/aira.db
+# Default for OpenShift PVC (/data). Local/Render can override to ./aira.db or /tmp.
+ENV DATABASE_URL=sqlite:////data/aira.db
 ENV RAG_INDEX_PATH=knowledge_base/aira_knowledge.sqlite3
 
 EXPOSE 8000

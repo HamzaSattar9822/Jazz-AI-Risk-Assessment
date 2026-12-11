@@ -4,6 +4,12 @@
 !.env.example
 !**/.env.example
 
+# TLS private keys / CSRs (do not commit)
+certs/
+*.key
+*.pfx
+*.p12
+
 # Python
 .venv/
 **/__pycache__/
@@ -34,3 +40,6 @@ temp/
 # Isolated experiment worktrees
 .tmp-reha-test/
 .tmp-aims-latency-opt/
+
+# Issued cert packages
+certnew*/
