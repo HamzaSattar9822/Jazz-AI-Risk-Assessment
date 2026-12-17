@@ -9,8 +9,23 @@ class LoginIn(BaseModel):
     password: str
 
 
+class ConfirmedClarification(BaseModel):
+    question: str = Field(max_length=1500)
+    answer: str = Field(max_length=1500)
+
+
+class UseCaseConfirmation(BaseModel):
+    original_description: str = Field(
+        min_length=1, max_length=8000
+    )
+    clarifications: list[ConfirmedClarification] = Field(
+        default_factory=list, max_length=20
+    )
+
+
 class SessionCreate(BaseModel):
     description: str = Field(min_length=15, max_length=8000)
+    confirmation: UseCaseConfirmation | None = None
 
 
 class MessageIn(BaseModel):

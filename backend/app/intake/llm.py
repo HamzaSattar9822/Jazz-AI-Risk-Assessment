@@ -61,6 +61,9 @@ def _slot_guide(only_ids: list[str] | None = None) -> list[dict]:
 
 
 def _parse_content(content: str) -> dict:
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Model returned empty or invalid content")
+
     text = content.strip()
     text = _FENCE.sub("", text).strip()
     start = text.find("{")

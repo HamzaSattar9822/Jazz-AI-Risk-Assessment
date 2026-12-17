@@ -461,7 +461,14 @@ def _finalize_session_intro(state: dict, found: dict, *, user_text: str = "") ->
     _announce(state, values)
 
 
-def create_session(db: Session, user: User, description: str, settings: Settings) -> IntakeSession:
+def create_session(
+    db: Session,
+    user: User,
+    description: str,
+    settings: Settings,
+    *,
+    confirmation: dict | None = None,
+) -> IntakeSession:
     from app.sanitize import sanitize_plain_text
 
     # VULN-002: strip HTML/script before persistence (stored XSS).
@@ -474,7 +481,39 @@ def create_session(db: Session, user: User, description: str, settings: Settings
     state["extractor"] = extractor
     apply_extractions(state, found)
     _confirm_inferred(state)
-    _apply_summary(state, found)
+
+    if confirmation is not None:
+
+        state["use_case_confirmation"] = {
+            "original_description": sanitize_plain_text(
+                confirmation["original_description"]
+            ),
+            "clarifications": [
+                {
+                    "question": sanitize_plain_text(
+                        item["question"]
+                    ),
+                    "answer": sanitize_plain_text(
+                        item["answer"]
+                    ),
+                }
+                for item in confirmation["clarifications"]
+            ],
+            "confirmed_description": description,
+        }
+
+        # Reuse the user-confirmed description instead
+        # of applying the generated short summary.
+        state["slots"]["summary"] = {
+            "value": description,
+            "status": "confirmed",
+            "source": "description",
+            "why": "Description confirmed by the user",
+        }
+
+    else:
+        _apply_summary(state, found)
+
     _finalize_session_intro(state, found, user_text=description)
     draft = IntakeSession(
         id=str(uuid.uuid4()),

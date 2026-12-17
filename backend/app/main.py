@@ -104,6 +104,31 @@ async def lifespan(_app: FastAPI):
     ensure_schema(engine)
     with SessionLocal() as db:
         seed_users(db)
+
+    # Warm RAG resources before accepting user requests.
+    if (
+        settings.feature_rag_enabled
+        and settings.rag_enabled
+        and (settings.rag_engine or "").lower() == "aira"
+    ):
+        import time
+        from app.rag.aira_adapter import preload_aira
+
+        started = time.perf_counter()
+        logger.info("Preloading AIRA RAG resources...")
+
+        try:
+            preload_aira(settings)
+            logger.info(
+                "AIRA RAG ready in %.3fs",
+                time.perf_counter() - started,
+            )
+        except Exception as exc:
+            logger.warning(
+                "AIRA RAG preload failed (%s); "
+                "initialization will retry on demand.",
+                type(exc).__name__,
+            )
     logger.info(
         "JazzWorld AI approval API ready (%s) database=%s",
         METHODOLOGY_VERSION,

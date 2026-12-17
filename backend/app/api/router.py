@@ -292,7 +292,18 @@ def intake_memory(user: User = Depends(current_user), db: Session = Depends(get_
 @router.post("/intake/sessions", status_code=201)
 def open_session(body: SessionCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     try:
-        draft = create_session(db, user, body.description, get_settings())
+        if body.confirmation is not None:
+            draft = create_session(
+                db,
+                user,
+                body.description,
+                get_settings(),
+                confirmation=body.confirmation.model_dump(),
+            )
+        else:
+            draft = create_session(
+                db, user, body.description, get_settings()
+            )
     except IntakeError as exc:
         _raise_intake(exc)
     return view_session(draft)

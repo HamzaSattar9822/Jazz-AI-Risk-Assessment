@@ -112,9 +112,76 @@ def _answer(question: str, cfg: Config | None, use_cache: bool, mode: str) -> di
     sources = [_source(i, p) for i, p in enumerate(passages, 1)]
 
     def extractive(reason: str) -> dict:
-        return {"answer": generator.extractive_answer(passages), "sources": sources[:2], "grounded": True,
-                "mode": "extractive", "reason": reason, "timing": timing, "models": models,
-                "debug": gate, "passages": views}
+        selected = passages[:2]
+
+        methodology_query = re.search(
+            r"\b(tier|approval|approves|approving|sign.off|"
+            r"score|scoring|threshold|formula|calculate|"
+            r"calculation|weighting|risk scales)\b",
+            q,
+            re.I
+        )
+
+        if methodology_query:
+            normalized = R.normalize_query(q)
+
+            tiers = re.findall(
+                r"\btier\s*([1-4])\b",
+                normalized,
+                re.I
+            )
+
+            selected = [
+                p for p in passages
+                if p.source.lower() ==
+                "jazzworld_aira_impact_likelihood_control_scales_v3.1.xlsx"
+                and p.authority == "official"
+                and "risk-tier-approvals" in p.heading_path.lower()
+                and tiers
+                and all(
+                    re.search(
+                        rf"\btier\s*{tier}\b",
+                        p.text,
+                        re.I
+                    )
+                    for tier in tiers
+                )
+            ][:2]
+
+            # Only return verified current tier evidence for
+            # tier-related questions. Other methodology topics
+            # require further source-specific verification.
+            other_topic = re.search(
+                r"\b(formula|calculate|calculation|weighting)\b",
+                normalized,
+                re.I
+            )
+
+            if other_topic or not selected:
+                return {
+                    "answer": ABSTENTION,
+                    "sources": [],
+                    "grounded": False,
+                    "mode": "abstain",
+                    "reason": reason,
+                    "timing": timing,
+                    "models": models,
+                    "debug": gate,
+                    "passages": views
+                }
+
+        return {
+            "answer": generator.extractive_answer(selected),
+            "sources": [_source(i, p)
+                        for i, p in enumerate(selected, 1)],
+            "grounded": True,
+            "mode": "extractive",
+            "reason": reason,
+            "timing": timing,
+            "models": models,
+            "debug": gate,
+            "passages": views
+        }
 
     if not cfg.llm_configured:
         return _store(key, extractive("llm_not_configured"), use_cache, cfg)
