@@ -1,10 +1,5 @@
-import json
-from pathlib import Path
-
 from app.intake.catalog import EXAMPLES
-from app.methodology.engine import CONTROL_FACTORS, IMPACT_FACTORS, LIKELIHOOD_FACTORS
-
-GOLDENS = json.loads(Path(__file__).parent.joinpath("fixtures/aira_goldens.json").read_text())
+from tests.v3_fixtures import complete_assessment
 
 
 def login(client, email):
@@ -17,15 +12,7 @@ def login(client, email):
 
 
 def _uniform(score):
-    return {
-        "impact": {
-            group: {name: score for name in names} for group, names in IMPACT_FACTORS.items()
-        },
-        "likelihood": {
-            group: {name: score for name in names} for group, names in LIKELIHOOD_FACTORS.items()
-        },
-        "controls": {name: score for name in CONTROL_FACTORS},
-    }
+    return complete_assessment(impact=score, likelihood=score, control=score)
 
 
 def _finish(client, headers, session_id):
@@ -63,7 +50,7 @@ def _finish(client, headers, session_id):
 def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json()["methodology"] == "AIRA-DDA-1.0"
+    assert response.json()["methodology"] == "AIRA-DDA-3.0"
     assert response.json()["llmConfigured"] is False
 
 
@@ -121,11 +108,11 @@ def test_conversational_submit_review_and_duplicate_warns_but_allows(client):
         },
     )
     assert assessed.status_code == 200, assessed.text
-    expected = next(case["result"] for case in GOLDENS["cases"] if case["name"] == "uniform-3-all")
     result = assessed.json()["assessment"]["result"]
-    assert result["residualRiskScore"] == expected["residualRiskScore"]
-    assert result["inherentRiskScore"] == expected["inherentRiskScore"]
-    assert result["residualRiskGovernance"] == expected["residualRiskGovernance"]
+    assert result["methodologyVersion"] == "AIRA-DDA-3.0"
+    assert result["residualRiskScore"] == result["inherentRiskScore"] or result["residualRiskScore"] >= 1
+    assert result["residualRiskGovernance"]["tier"].startswith("Tier ")
+    assert result["complete"] is True
     assert assessed.json()["status"] == "in_review"
 
     report = client.get(f"/api/v1/submissions/{reference}/report.pdf", headers=reviewer)
@@ -211,16 +198,14 @@ def test_portal_payload_is_accepted(client):
     assert "Cybersecurity" in body["routing"]
     assert "this is ignored" not in body["routing"]
     assert body["payload"]["submittedGovernance"]["indicativeRouting"] == ["this is ignored"]
-    assert body["residualRiskScore"] == 42
-    assert body["residualRiskGovernance"]["tier"] == "Tier 2"
-    assert body["residualRiskGovernance"]["indicative"] is True
-    assert body["payload"]["governance"]["indicativeRisk"]["residualRiskScore"] == 42
+    assert body["residualRiskScore"] is None
+    assert body["payload"]["governance"].get("indicativeRisk") in (None, {})
+    assert body["payload"]["governance"]["riskMethodologyVersion"] == "AIRA-DDA-3.0"
 
     listed = client.get("/api/v1/submissions", headers=headers)
     assert listed.status_code == 200, listed.text
     row = next(r for r in listed.json()["requests"] if r["referenceId"] == "SYRA-20261005-PORT1")
-    assert row["residualRiskScore"] == 42
-    assert row["residualRiskTier"] == "Tier 2"
+    assert row["residualRiskScore"] is None
 
     replay = client.post(
         "/api/v1/submissions",

@@ -503,7 +503,7 @@ def answer_question(question: str, settings: Settings) -> dict:
         "Do not invent thresholds, definitions, or approval requirements. "
         "You may explain the methodology, but never calculate or assign "
         "official scores, risk tiers, approvals, or decisions. "
-        "Those are handled by the deterministic AIRA-DDA-1.0 engine "
+        "Those are handled by the deterministic AIRA-DDA-3.0 engine "
         "and authorised human reviewers."
     )
 

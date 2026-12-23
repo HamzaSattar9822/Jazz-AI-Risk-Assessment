@@ -49,7 +49,8 @@ from app.intake.helpers import (
     wants_help,
 )
 from app.intake.llm import drop_ungrounded_extractions, llm_extract
-from app.methodology.engine import METHODOLOGY_VERSION, get_weight_profile, js_math_round
+from app.methodology.engine import js_math_round
+from app.methodology.v3_engine import METHODOLOGY_VERSION, get_weight_profile
 from app.models import IntakeSession, Submission, User
 
 

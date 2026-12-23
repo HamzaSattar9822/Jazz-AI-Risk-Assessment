@@ -25,12 +25,12 @@ from app.intake.catalog import (
     validate_answer,
     values_of,
 )
-from app.methodology.engine import (
+from app.adaptive.engine import evaluate_answers
+from app.adaptive.v3_facts import assemble_v3_assessment
+from app.methodology.v3_engine import (
     METHODOLOGY_VERSION,
-    calculate_assessment,
-    calculate_risk,
+    calculate_v3,
     get_weight_profile,
-    incomplete_score_paths,
 )
 from app.methodology.provenance import ProvenanceError
 from app.models import Submission, User, utcnow
@@ -307,6 +307,14 @@ def state_from_portal(body, user: User) -> tuple[dict, str]:
     return state, description
 
 
+def _portal_step3_answers(body) -> dict:
+    extra = getattr(body, "model_extra", None) or {}
+    questionnaire = extra.get("adaptiveQuestionnaire") or getattr(body, "adaptiveQuestionnaire", None) or {}
+    if isinstance(questionnaire, dict):
+        return dict(questionnaire.get("answers") or {})
+    return {}
+
+
 def submit_portal(db: Session, user: User, body, settings: Settings) -> Submission:
     state, description = state_from_portal(body, user)
     client_governance = body.governance or {}
@@ -320,16 +328,71 @@ def submit_portal(db: Session, user: User, body, settings: Settings) -> Submissi
         (body.intake or {}).get("mode") or "portal",
     )
     match = getattr(row, "duplicate_check", None)
+    payload = dict(row.payload)
+    extra = getattr(body, "model_extra", None) or {}
+    answers = _portal_step3_answers(body)
+    changed = False
     if client_governance:
-        payload = dict(row.payload)
         payload["submittedGovernance"] = client_governance
-        # Keep indicative score/tier on server governance so list/detail APIs can show it
-        # before an official RAIO assessment exists.
-        indicative = client_governance.get("indicativeRisk")
-        if isinstance(indicative, dict) and indicative.get("residualRiskScore") is not None:
+        changed = True
+    # Client-sent residual scores are never authoritative.
+    governance = dict(payload.get("governance") or {})
+    governance.pop("indicativeRisk", None)
+    payload["governance"] = governance
+    if answers:
+        evaluated = evaluate_answers(answers)
+        payload["adaptiveQuestionnaire"] = {
+            "version": evaluated.get("questionnaireVersion"),
+            "answers": evaluated.get("answers") or answers,
+            "visibleFollowups": evaluated.get("visibleFollowups") or [],
+            "screeningBridge": evaluated.get("screeningBridge"),
+            "v3Facts": evaluated.get("v3Facts") or {},
+        }
+        derived = (evaluated.get("v3Screening") or evaluated.get("screeningBridge", {}).get("screening") or {})
+        if derived.get("data") and derived.get("decision") and derived.get("action"):
+            payload["screening"] = {
+                "data": derived["data"],
+                "decision": derived["decision"],
+                "action": derived["action"],
+            }
+        assessment = extra.get("v3Assessment") or extra.get("assessment") or {}
+        if isinstance(assessment, dict) and assessment:
+            payload["v3Assessment"] = assessment
+        calculated = calculate_v3(
+            assemble_v3_assessment(
+                answers=evaluated.get("answers") or answers,
+                assessment=assessment if isinstance(assessment, dict) else {},
+                screening=payload.get("screening"),
+            )
+        )
+        payload["v3Readiness"] = {
+            "readiness": calculated.get("readiness"),
+            "complete": calculated.get("complete"),
+            "openIssues": calculated.get("openIssues"),
+            "methodologyVersion": METHODOLOGY_VERSION,
+        }
+        if calculated.get("complete"):
             governance = dict(payload.get("governance") or {})
-            governance["indicativeRisk"] = indicative
+            gov = calculated.get("residualRiskGovernance") or {}
+            governance["indicativeRisk"] = {
+                "residualRiskScore": calculated["residualRiskScore"],
+                "inherentRiskScore": calculated["inherentRiskScore"],
+                "finalSeverity": gov.get("severity"),
+                "tier": gov.get("tier"),
+                "approval": gov.get("approval"),
+                "methodologyVersion": METHODOLOGY_VERSION,
+                "indicative": True,
+            }
             payload["governance"] = governance
+        changed = True
+    elif extra.get("riskProfile") or getattr(body, "riskProfile", None):
+        # rp_* cards are stored only as unused client context; they do not score.
+        payload["riskProfileIgnored"] = True
+        changed = True
+    payload.setdefault("governance", {})
+    payload["governance"]["riskMethodologyVersion"] = METHODOLOGY_VERSION
+    changed = True
+    if changed:
         row.payload = payload
         db.commit()
         row = db.scalar(
@@ -342,14 +405,13 @@ def submit_portal(db: Session, user: User, body, settings: Settings) -> Submissi
 
 
 def _indicative_risk_from_payload(payload: dict) -> dict:
-    """Prefer merged governance.indicativeRisk; fall back to submittedGovernance for older rows."""
+    """Only a server-calculated V3.1 score is shown. Client preview scores are ignored."""
     governance = payload.get("governance") or {}
     indicative = governance.get("indicativeRisk")
     if isinstance(indicative, dict) and indicative.get("residualRiskScore") is not None:
-        return indicative
-    submitted = payload.get("submittedGovernance") or {}
-    fallback = submitted.get("indicativeRisk")
-    return fallback if isinstance(fallback, dict) else {}
+        if indicative.get("methodologyVersion") == METHODOLOGY_VERSION:
+            return indicative
+    return {}
 
 
 def public_submission(row: Submission, match: dict | None = None) -> dict:
@@ -487,43 +549,42 @@ def save_assessment(
 ) -> Submission:
     if row.status in _FINAL:
         raise SubmissionError("This request already has a final decision.", 409)
-    missing = incomplete_score_paths(scores)
-    if missing:
-        raise SubmissionError(
-            "Every factor needs a score from 1 to 5.",
-            422,
-            {"missing": missing},
-        )
-    triage = _triage(row.payload or {})
-    screening = {
-        "data": triage["sensitive"] == "Yes",
-        "decision": triage["decision"] == "Yes",
-        "action": triage["action"] == "Yes",
-    }
     review = dict(human_review or {})
     review.setdefault("status", "APPROVED")
     review.setdefault("reviewedBy", user.email)
     review.setdefault("reviewedAt", _iso(utcnow()))
     try:
-        result = calculate_assessment(
-            {
-                "screening": screening,
-                "scores": scores,
-                "provenance": provenance or {},
-                "humanReview": review,
-                "context": context or {},
-                "mandatoryRequirements": mandatory_requirements or {},
-            },
-            enforce_human_approval=True,
-        )
+        from app.methodology.provenance import require_human_approval
+
+        require_human_approval(review)
     except ProvenanceError as exc:
         raise SubmissionError(exc.message, 422, {"rejected": exc.rejected}) from exc
-    if not result.get("complete"):
-        raise SubmissionError(
-            "Assessment inputs are incomplete or invalid.",
-            422,
-            {"errors": result.get("errors") or []},
+
+    payload = row.payload or {}
+    stored = payload.get("adaptiveQuestionnaire") or {}
+    assessment_in = dict(scores or {})
+    context = context or {}
+    for key in ("impact", "likelihood", "controls", "facts", "scenarios", "attestation", "scenariosReviewed", "screening"):
+        if context.get(key) and key not in assessment_in:
+            assessment_in[key] = context[key]
+    calculated = calculate_v3(
+        assemble_v3_assessment(
+            answers=stored.get("answers") or assessment_in.get("answers"),
+            assessment=assessment_in,
+            screening=assessment_in.get("screening") or payload.get("screening"),
+            facts=assessment_in.get("facts") or stored.get("v3Facts"),
         )
+    )
+    if not calculated.get("complete"):
+        raise SubmissionError(
+            "V3.1 assessment inputs are incomplete or need clarification.",
+            422,
+            {
+                "readiness": calculated.get("readiness"),
+                "openIssues": calculated.get("openIssues"),
+            },
+        )
+    result = calculated
     row.assessment = {
         "methodologyVersion": METHODOLOGY_VERSION,
         "scores": scores,
@@ -533,7 +594,7 @@ def save_assessment(
         "notes": notes.strip(),
         "assessedBy": user.email,
         "assessedAt": _iso(utcnow()),
-        "engine": "AIRA-DDA-1.0-deterministic",
+        "engine": "AIRA-DDA-3.0-deterministic",
     }
     row.status = "in_review"
     db.commit()

@@ -13,7 +13,7 @@ from app.api.router import router
 from app.config import get_settings
 from app.db import Base, SessionLocal, engine
 from app.db_migrate import ensure_schema
-from app.methodology.engine import METHODOLOGY_VERSION
+from app.methodology.v3_engine import METHODOLOGY_VERSION
 from app.models import User
 from app.seed import seed_users
 
@@ -39,6 +39,11 @@ _ADAPTIVE_EMBED_CANDIDATES = [
     Path(__file__).resolve().parents[1] / "static" / "adaptive_intake_embed.js",
     _REPO_ROOT / "adaptive_intake_embed.js",
 ]
+_V3_EMBED_CANDIDATES = [
+    Path("/app/static/v3_assessment_embed.js"),
+    Path(__file__).resolve().parents[1] / "static" / "v3_assessment_embed.js",
+    _REPO_ROOT / "v3_assessment_embed.js",
+]
 
 
 def _portal_html() -> Path | None:
@@ -57,6 +62,13 @@ def _adaptive_html() -> Path | None:
 
 def _adaptive_embed_js() -> Path | None:
     for path in _ADAPTIVE_EMBED_CANDIDATES:
+        if path.is_file():
+            return path
+    return None
+
+
+def _v3_embed_js() -> Path | None:
+    for path in _V3_EMBED_CANDIDATES:
         if path.is_file():
             return path
     return None
@@ -187,6 +199,7 @@ def create_app() -> FastAPI:
     portal_html = _portal_html()
     adaptive_html = _adaptive_html()
     adaptive_embed_js = _adaptive_embed_js()
+    v3_embed_js = _v3_embed_js()
     framework_json = _framework_json()
 
     # Optional: Risk Profile "?" explanations (CSV lookup; no LLM).
@@ -244,6 +257,17 @@ def create_app() -> FastAPI:
             return {"message": "adaptive_intake_embed.js was not packaged with this build."}
         return FileResponse(
             adaptive_embed_js,
+            media_type="application/javascript; charset=utf-8",
+            headers=_STATIC_HEADERS,
+        )
+
+    @app.get("/v3_assessment_embed.js")
+    def v3_assessment_embed():
+        """V3.1 rating, facts, scenario and attestation UI. Scoring stays on the backend."""
+        if v3_embed_js is None:
+            return {"message": "v3_assessment_embed.js was not packaged with this build."}
+        return FileResponse(
+            v3_embed_js,
             media_type="application/javascript; charset=utf-8",
             headers=_STATIC_HEADERS,
         )

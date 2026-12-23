@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     rag_min_vec_cosine: float = 0.60
     rag_min_answer_grounding: float = 0.5
 
+    # Admin use-case register (Excel). Empty = auto-discover AI_Use_Cases_Updated.xlsx.
+    admin_use_cases_path: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

@@ -10,8 +10,7 @@ from typing import Any
 
 ADAPTIVE_QUESTIONNAIRE_VERSION = "AIRA-Step3-V1.1"
 METHODOLOGY_TARGET = "AIRA-DDA-3.0"
-# Official residual score still uses the deployed calculator until V3.1 is wired in.
-SCORING_ENGINE_VERSION = "AIRA-DDA-1.0"
+SCORING_ENGINE_VERSION = "AIRA-DDA-3.0"
 
 _BANK_PATH = Path(__file__).with_name("question_bank.json")
 
@@ -244,17 +243,20 @@ def derive_screening(answers: dict[str, Any]) -> dict[str, Any]:
     return {
         "screening": screening,
         "note": (
-            "Screening is derived for compatibility with AIRA-DDA-1.0. "
-            "It is not the residual risk score. Official scoring remains in the methodology engine / V3.1 sheet."
+            "Screening is derived as Data / Decision / Action context for AIRA-DDA-3.0. "
+            "It is not the residual risk score. Step 3 answers do not become 1–5 ratings."
         ),
         "unresolvedRule": "Not sure and missing facts stay unresolved; do not interpret as No or Low.",
     }
 
 
 def evaluate_answers(raw_answers: dict[str, Any] | None) -> dict[str, Any]:
+    from app.adaptive.v3_facts import map_step3_to_v3_facts
+
     answers, visible = reconcile(raw_answers or {})
     quality = quality_flags(answers, visible)
     screening = derive_screening(answers)
+    mapped = map_step3_to_v3_facts(answers)
     bank = load_question_bank()
     skipped = [
         {
@@ -275,9 +277,11 @@ def evaluate_answers(raw_answers: dict[str, Any] | None) -> dict[str, Any]:
         "reviewSignals": review_signals(answers),
         "skippedFollowups": skipped,
         "screeningBridge": screening,
+        "v3Facts": mapped["facts"],
+        "v3Screening": mapped["screening"],
         "scoresCalculated": False,
         "message": (
-            "Adaptive intake facts only. Residual risk, tier, and approval still come from "
-            f"{SCORING_ENGINE_VERSION} (target {METHODOLOGY_TARGET} / V3.1 scales)."
+            "Step 3 V1.1 captures screening facts only. Residual risk and tier come from "
+            f"{SCORING_ENGINE_VERSION} after specialist ratings, controls, scenarios and required facts are complete."
         ),
     }

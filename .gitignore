@@ -25,6 +25,10 @@ htmlcov/
 *.db
 *.sqlite3
 
+# Internal admin use-case register (kept off the public repo)
+AI_Use_Cases_Updated.xlsx
+backend/admin_library/uploads/
+
 # OS / editor
 .DS_Store
 Thumbs.db

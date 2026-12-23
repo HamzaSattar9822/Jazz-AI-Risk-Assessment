@@ -1,6 +1,6 @@
 # JazzWorld AI Approval API
 
-Python API for the Responsible AI Office approval portal. It accepts a request in conversation or as the portal's submission payload, blocks near-duplicates, notifies the requester and Governance & Compliance, and scores residual risk with methodology **AIRA-DDA-1.0**.
+Python API for the Responsible AI Office approval portal. It accepts a request in conversation or as the portal's submission payload, blocks near-duplicates, notifies the requester and Governance & Compliance, and scores residual risk with methodology **AIRA-DDA-3.0**.
 
 > Full product docs, architecture diagrams, and the live demo link are in the [root README](../README.md).
 
@@ -55,10 +55,10 @@ On submit (and on decision), the API emails the requester and governance contact
 | `graph` | Production (recommended) | Entra app with `Mail.Send` + `GRAPH_*` values |
 
 Check: `GET /api/v1/mail/status` · Test send: `POST /api/v1/mail/test` `{"to":"you@jazz.com.pk"}` (reviewer login). See `.env.example`.
-6. A reviewer confirms every impact, likelihood, and control score (1–5). Control 1 is strong and 5 is weak or absent. Official residual risk, tier, and approval level are calculated only by the deterministic **AIRA-DDA-1.0** engine — never by the LLM. AI-suggested values cannot become official inputs until marked `HUMAN_CONFIRMED` / `HUMAN_ENTERED` / `HUMAN_EDITED` and `humanReview.status = APPROVED`.
+6. Step 3 V1.1 captures facts only. A complete V3.1 assessment needs 25 impact ratings, 10 likelihood ratings, five self-attested controls, required facts, material scenarios, and attestation. Official residual risk, final tier, and approval level are calculated only by the deterministic **AIRA-DDA-3.0** engine — never by the LLM. Final tier is the highest of aggregate residual, material scenario, and escalation. AI-suggested values cannot become official inputs until marked `HUMAN_CONFIRMED` / `HUMAN_ENTERED` / `HUMAN_EDITED` and `humanReview.status = APPROVED`.
 7. The reviewer records approved, approved with conditions, rejected, or needs information. The requester is notified of that outcome.
 
-Risk bands (from **residual** risk only): 1–25 Low / self-review, 26–59 Medium / line manager, 60–79 High / head of department, 80–100 Critical / C-suite.
+Risk bands: 1–25 Low / self-review, 26–59 Medium / Head of Department L5, 60–79 High / Functional Head L6, 80–100 Critical / Executive AI Council or CXOs. Final tier can be higher than the residual band when a material scenario or escalation rule applies.
 
 Official calculator: `POST /api/v1/methodology/assess` (returns scores, weights, contradictions, treatment requirements, and a calculation trace).
 

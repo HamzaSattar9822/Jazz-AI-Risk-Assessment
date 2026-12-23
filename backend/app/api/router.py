@@ -1,11 +1,11 @@
 from urllib.parse import quote, urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.api import COOKIE_NAME, current_user, extract_session_token, reviewer
+from app.api import COOKIE_NAME, admin_user, current_user, extract_session_token, reviewer
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
@@ -19,6 +19,7 @@ from app.schemas import (
     LoginIn,
     MailTestIn,
     MessageIn,
+    IndicativeIn,
     OfficialCalculateIn,
     RagAskIn,
     SessionCreate,
@@ -65,7 +66,13 @@ from app.services.submissions import (
     submit_portal,
     submit_state,
 )
-from app.methodology.engine import calculate_assessment, calculate_risk, factor_schema, get_weight_profile
+from app.adaptive.v3_facts import assemble_v3_assessment
+from app.methodology.v3_engine import (
+    METHODOLOGY_VERSION,
+    calculate_v3,
+    factor_schema_v3,
+    get_weight_profile,
+)
 from app.methodology.provenance import ProvenanceError
 
 router = APIRouter()
@@ -503,11 +510,27 @@ def assess(
 ):
     try:
         row = get_visible(db, user, reference_id)
+        scores = dict(body.scores or {})
+        extra = body.model_extra or {}
+        for key in (
+            "impact",
+            "likelihood",
+            "controls",
+            "facts",
+            "scenarios",
+            "attestation",
+            "scenariosReviewed",
+            "answers",
+            "screening",
+        ):
+            value = getattr(body, key, None) or extra.get(key)
+            if value and key not in scores:
+                scores[key] = value
         save_assessment(
             db,
             user,
             row,
-            body.scores,
+            scores,
             body.notes,
             provenance=body.provenance,
             human_review=body.humanReview.model_dump(),
@@ -560,56 +583,170 @@ def mail_test(body: MailTestIn, _user: User = Depends(reviewer)):
     return probe_mail(get_settings(), body.to.strip())
 
 
+def _step3_answers(body) -> dict:
+    answers = dict(getattr(body, "answers", None) or {})
+    adaptive = getattr(body, "adaptiveAnswers", None) or {}
+    if isinstance(adaptive, dict) and adaptive.get("answers"):
+        answers = dict(adaptive.get("answers") or answers)
+    elif isinstance(adaptive, dict) and adaptive and not answers:
+        answers = dict(adaptive)
+    extra = getattr(body, "model_extra", None) or {}
+    questionnaire = extra.get("adaptiveQuestionnaire") or {}
+    if isinstance(questionnaire, dict) and questionnaire.get("answers"):
+        answers = dict(questionnaire.get("answers") or answers)
+    return answers
+
+
+def _v3_payload_from_body(body) -> dict:
+    scores = dict(getattr(body, "scores", None) or {})
+    assessment = dict(getattr(body, "assessment", None) or {})
+    payload = {**scores, **assessment}
+    for key in (
+        "impact",
+        "likelihood",
+        "controls",
+        "facts",
+        "scenarios",
+        "attestation",
+        "scenariosReviewed",
+        "screening",
+    ):
+        value = getattr(body, key, None)
+        if value:
+            payload[key] = value
+    extra = getattr(body, "model_extra", None) or {}
+    if extra.get("v3Assessment"):
+        payload.update(extra.get("v3Assessment") or {})
+    return assemble_v3_assessment(
+        answers=_step3_answers(body),
+        assessment=payload,
+        screening=getattr(body, "screening", None) or payload.get("screening"),
+        facts=getattr(body, "facts", None) or payload.get("facts"),
+    )
+
+
 @router.get("/methodology")
 def methodology(_user: User = Depends(current_user)):
-    return factor_schema()
+    schema = factor_schema_v3()
+    schema["screeningQuestionnaire"] = load_question_bank()
+    return schema
+
+
+@router.get("/methodology/risk-profile")
+def methodology_risk_profile(_user: User = Depends(current_user)):
+    """Step 3 V1.1 is the screening questionnaire. Ratings are not inferred from it."""
+    bank = load_question_bank()
+    return {
+        "questionnaireVersion": bank.get("version"),
+        "methodologyVersion": METHODOLOGY_VERSION,
+        "questions": bank.get("questions") or [],
+        "scoringRule": "Step 3 captures facts only. V3.1 ratings stay specialist-entered.",
+    }
+
+
+@router.post("/methodology/indicative")
+def methodology_indicative(body: IndicativeIn, _user: User = Depends(current_user)):
+    """Preview Step 3 facts and, only when complete, the V3.1 residual score."""
+    answers = _step3_answers(body)
+    if not answers and not (body.assessment or body.riskProfile):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Step 3 V1.1 answers are required. Risk-profile cards are not the screening authority.",
+            },
+        )
+    if body.riskProfile and not answers and not body.assessment:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Use Step 3 V1.1 answers. The rp_* risk profile is not a scoring source.",
+            },
+        )
+    payload = _v3_payload_from_body(body)
+    evaluated = evaluate_answers(answers) if answers else None
+    result = calculate_v3(payload)
+    preview = {
+        "methodologyVersion": METHODOLOGY_VERSION,
+        "questionnaireVersion": "AIRA-Step3-V1.1",
+        "complete": result.get("complete"),
+        "readiness": result.get("readiness"),
+        "screening": result.get("screening"),
+        "facts": result.get("facts"),
+        "specialistGates": result.get("specialistGates"),
+        "step3": evaluated,
+        "scoresCalculated": result.get("scoresCalculated"),
+        "message": result.get("message"),
+    }
+    if result.get("complete"):
+        preview["indicativeRisk"] = {
+            "residualRiskScore": result["residualRiskScore"],
+            "inherentRiskScore": result["inherentRiskScore"],
+            "finalSeverity": (result.get("residualRiskGovernance") or {}).get("severity"),
+            "tier": (result.get("residualRiskGovernance") or {}).get("tier"),
+            "approval": (result.get("residualRiskGovernance") or {}).get("approval"),
+            "methodologyVersion": METHODOLOGY_VERSION,
+            "indicative": True,
+        }
+        preview["assessment"] = result
+    return preview
 
 
 @router.post("/methodology/weights")
 def weights(body: TriageIn, _user: User = Depends(current_user)):
-    return get_weight_profile(body.model_dump())
+    screening = {
+        "data": body.sensitive,
+        "decision": body.decision,
+        "action": body.action,
+    }
+    profile = get_weight_profile(screening)
+    profile["legacyUnused"] = False
+    return profile
 
 
 @router.post("/methodology/calculate")
 def calculate(body: CalculateIn, _user: User = Depends(reviewer)):
-    """Legacy calculator. Prefer /methodology/assess for the official pipeline."""
-    result = calculate_risk(body.scores, body.triage.model_dump())
+    """V3.1 calculator. Prefer /methodology/assess for the official pipeline."""
+    payload = assemble_v3_assessment(assessment={"scores": body.scores, **(body.scores or {})})
+    if body.triage:
+        payload["screening"] = {
+            "data": body.triage.sensitive,
+            "decision": body.triage.decision,
+            "action": body.triage.action,
+        }
+    result = calculate_v3(payload)
     if not result.get("complete"):
-        from app.methodology.engine import incomplete_score_paths
-
         raise HTTPException(
             status_code=422,
-            detail={"message": "Every factor needs a score from 1 to 5.", "missing": incomplete_score_paths(body.scores)},
+            detail={
+                "message": "V3.1 assessment inputs are incomplete.",
+                "readiness": result.get("readiness"),
+                "openIssues": result.get("openIssues"),
+            },
         )
     return result
 
 
 @router.post("/methodology/assess")
 def assess_official(body: OfficialCalculateIn, _user: User = Depends(reviewer)):
-    """Official deterministic AIRA calculation. LLM output is never the score."""
-    try:
-        result = calculate_assessment(
-            {
-                "screening": body.screening.model_dump(),
-                "scores": body.scores,
-                "provenance": body.provenance,
-                "humanReview": body.humanReview.model_dump(),
-                "context": body.context,
-                "mandatoryRequirements": body.mandatoryRequirements,
-            },
-            enforce_human_approval=body.enforceHumanApproval,
-        )
-    except ProvenanceError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={"message": exc.message, "rejected": exc.rejected},
-        ) from exc
+    """Official deterministic AIRA-DDA-3.0 calculation. LLM output is never the score."""
+    if body.enforceHumanApproval:
+        try:
+            from app.methodology.provenance import require_human_approval
+
+            require_human_approval(body.humanReview.model_dump())
+        except ProvenanceError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"message": exc.message, "rejected": exc.rejected},
+            ) from exc
+    result = calculate_v3(_v3_payload_from_body(body))
     if not result.get("complete"):
         raise HTTPException(
             status_code=422,
             detail={
                 "message": "Assessment inputs are incomplete or invalid.",
-                "errors": result.get("errors") or [],
+                "readiness": result.get("readiness"),
+                "errors": result.get("openIssues"),
             },
         )
     return result
@@ -625,3 +762,64 @@ def adaptive_questions(_user: User = Depends(current_user)):
 def adaptive_evaluate(body: AdaptiveEvaluateIn, _user: User = Depends(current_user)):
     """Apply branching, quality rules, and screening bridge — no residual score."""
     return evaluate_answers(body.answers)
+
+
+@router.get("/admin/use-cases")
+def admin_use_cases(_user: User = Depends(admin_user)):
+    """Excel-style Jazz AI use-case register for admin review."""
+    from app.services.admin_library import load_use_case_workbook
+
+    return load_use_case_workbook()
+
+
+@router.get("/admin/library/documents")
+def admin_list_library_documents(_user: User = Depends(admin_user)):
+    from app.services.admin_library import list_documents
+
+    return {"documents": list_documents()}
+
+
+@router.post("/admin/library/documents", status_code=201)
+async def admin_upload_library_document(
+    file: UploadFile = File(...),
+    note: str = Form(""),
+    user: User = Depends(admin_user),
+):
+    from app.services.admin_library import save_document
+
+    content = await file.read()
+    try:
+        saved = save_document(
+            filename=file.filename or "document",
+            content=content,
+            content_type=file.content_type,
+            uploaded_by=user.email or user.name or "",
+            note=note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return saved
+
+
+@router.get("/admin/library/documents/{doc_id}")
+def admin_download_library_document(doc_id: str, _user: User = Depends(admin_user)):
+    from app.services.admin_library import get_document_file
+
+    found = get_document_file(doc_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    path, meta = found
+    return FileResponse(
+        path,
+        media_type=meta.get("contentType") or "application/octet-stream",
+        filename=meta.get("fileName") or path.name,
+    )
+
+
+@router.delete("/admin/library/documents/{doc_id}")
+def admin_delete_library_document(doc_id: str, _user: User = Depends(admin_user)):
+    from app.services.admin_library import delete_document
+
+    if not delete_document(doc_id):
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return {"ok": True}

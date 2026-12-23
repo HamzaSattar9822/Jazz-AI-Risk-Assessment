@@ -1,6 +1,6 @@
 # Jazz AI Risk Assessment (AIRA)
 
-Conversational AI use-case intake and residual-risk assessment for JazzWorld’s Responsible AI Office (RAIO). Requesters describe an AI idea in chat; the system extracts structured fields, runs duplicate checks, routes reviewers, and supports official **AIRA-DDA-1.0** scoring and decisions.
+Conversational AI use-case intake and residual-risk assessment for JazzWorld’s Responsible AI Office (RAIO). Requesters describe an AI idea in chat; the system extracts structured fields, runs duplicate checks, routes reviewers, and supports official **AIRA-DDA-3.0** scoring and decisions.
 
 Designed for integration with Jazz **PeopleHub / ServiceNow**, with a clear API boundary so the portal UI and enterprise workflows can evolve independently.
 
@@ -34,7 +34,7 @@ Admin password: `RAI-jazz` · other demo users: `JazzDemo-2026`
 
 Live deployment: OpenShift project `ai-risk` on `ocpv2`  
 URL: `https://jazz-ai-risk-assessment-ai-risk.apps.ocpv2.jazz.com.pk/`  
-User-facing product name: **SYRA** · Official scoring methodology: **AIRA-DDA-1.0**
+User-facing product name: **SYRA** · Official scoring methodology: **AIRA-DDA-3.0**
 
 ```mermaid
 flowchart TB
@@ -53,7 +53,7 @@ flowchart TB
     Pod["SYRA FastAPI pod<br/>1 replica"]
     Auth["Auth<br/>JWT cookie + Bearer<br/>demo login or Entra"]
     Intake["Intake services<br/>sessions / chat / slots"]
-    Engine["AIRA-DDA-1.0 engine<br/>deterministic scoring"]
+    Engine["AIRA-DDA-3.0 engine<br/>deterministic scoring"]
     Sub["Submissions<br/>assess / decide / report"]
     Secrets["Secret aira-secrets<br/>JWT / LLM / Entra"]
     DB[(SQLite<br/>/tmp today · PVC /data)]
@@ -123,7 +123,7 @@ sequenceDiagram
 | **Portal** (`SYRA_Frontend.html`) | Conversational intake, live form, Microsoft sign-in / sign-out, submit |
 | **API** (`backend/app`) | Auth (demo + Entra OIDC), sessions, submissions, assessment, decision, health |
 | **Intake** | Slot catalog, keyword + Qwen extraction, duplicate similarity ≥ 90% |
-| **Methodology** | Official **AIRA-DDA-1.0** scoring (LLM never sets the official score) |
+| **Methodology** | Official **AIRA-DDA-3.0** scoring from V3.1 + Step 3 V1.1 (LLM never sets the official score) |
 | **Integrations** | AIMS inbound fetch (JSON + `report.contentBase64`); decision write-back fields; mail providers |
 | **Platform** | OpenShift Route → Service → Deployment; SQLite; `aira-secrets` |
 
@@ -156,7 +156,7 @@ sequenceDiagram
     ├── app/
     │   ├── api/                          # HTTP routes
     │   ├── intake/                       # Slots, LLM, duplicates
-    │   ├── methodology/                  # AIRA-DDA-1.0 engine
+    │   ├── methodology/                  # AIRA-DDA-3.0 engine
     │   ├── mail/                         # Notification providers
     │   ├── services/                     # Intake + submissions
     │   └── main.py                       # App entry (serves portal + API)

@@ -59,6 +59,7 @@ class SubmissionIn(BaseModel):
     provenance: dict = Field(default_factory=dict)
     intake: dict = Field(default_factory=dict)
     governance: dict = Field(default_factory=dict)
+    riskProfile: dict = Field(default_factory=dict)
 
 
 class TriageIn(BaseModel):
@@ -87,13 +88,23 @@ class CalculateIn(BaseModel):
 
 
 class OfficialCalculateIn(BaseModel):
-    """Official AIRA assessment calculation request.
+    """Official AIRA-DDA-3.0 assessment calculation request.
 
-    The LLM must not invent this result. Scores should be human-confirmed.
+    The LLM must not invent this result. Ratings should be human-confirmed.
     """
 
-    screening: ScreeningBoolIn
-    scores: dict
+    model_config = ConfigDict(extra="allow")
+
+    screening: dict = Field(default_factory=dict)
+    scores: dict = Field(default_factory=dict)
+    impact: dict = Field(default_factory=dict)
+    likelihood: dict = Field(default_factory=dict)
+    controls: dict = Field(default_factory=dict)
+    facts: dict = Field(default_factory=dict)
+    scenarios: list | dict = Field(default_factory=list)
+    attestation: str = ""
+    scenariosReviewed: str = ""
+    answers: dict[str, Any] = Field(default_factory=dict)
     provenance: dict = Field(default_factory=dict)
     humanReview: HumanReviewIn = Field(default_factory=HumanReviewIn)
     context: dict = Field(default_factory=dict)
@@ -102,12 +113,23 @@ class OfficialCalculateIn(BaseModel):
 
 
 class AssessmentIn(BaseModel):
-    scores: dict
+    model_config = ConfigDict(extra="allow")
+
+    scores: dict = Field(default_factory=dict)
     notes: str = ""
     provenance: dict = Field(default_factory=dict)
     humanReview: HumanReviewIn = Field(default_factory=lambda: HumanReviewIn(status="APPROVED"))
     context: dict = Field(default_factory=dict)
     mandatoryRequirements: dict = Field(default_factory=dict)
+    impact: dict = Field(default_factory=dict)
+    likelihood: dict = Field(default_factory=dict)
+    controls: dict = Field(default_factory=dict)
+    facts: dict = Field(default_factory=dict)
+    scenarios: list | dict = Field(default_factory=list)
+    attestation: str = ""
+    scenariosReviewed: str = ""
+    answers: dict[str, Any] = Field(default_factory=dict)
+    screening: dict = Field(default_factory=dict)
 
 
 class DecisionIn(BaseModel):
@@ -136,3 +158,20 @@ class AdaptiveEvaluateIn(BaseModel):
     """Evaluate adaptive C1–C8 / F1–F9 answers (facts only — no residual score)."""
 
     answers: dict[str, Any] = Field(default_factory=dict)
+
+
+class IndicativeIn(BaseModel):
+    """Step 3 screening answers plus optional V3.1 ratings.
+
+    Residual score is returned only when the V3.1 readiness rules are complete.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    answers: dict[str, Any] = Field(default_factory=dict)
+    adaptiveAnswers: dict[str, Any] = Field(default_factory=dict)
+    assessment: dict[str, Any] = Field(default_factory=dict)
+    screening: dict[str, Any] = Field(default_factory=dict)
+    facts: dict[str, Any] = Field(default_factory=dict)
+    riskProfile: dict = Field(default_factory=dict)
+    notSureYet: list[str] = Field(default_factory=list)
