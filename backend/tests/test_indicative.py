@@ -382,4 +382,6 @@ def test_frontend_does_not_own_indicative_scoring():
     assert "v3Assessment" in html
     assert "/v3_assessment_embed.js" in html
     assert "AIRA-DDA-3.0" in html
+    adaptive = Path(__file__).resolve().parents[2].joinpath("adaptive_intake_embed.js").read_text(encoding="utf-8")
+    assert "global.SyraV3" in adaptive
 
