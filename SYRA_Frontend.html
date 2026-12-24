@@ -2878,11 +2878,17 @@
         color: var(--ink);
         border-bottom-left-radius: 4px;
       }
+      #quickDialog .gd-msg.you,
       .gd-msg.you {
         align-self: flex-end;
-        background: #d52c66;
-        color: #fff;
+        background: #f8e8ee !important;
+        color: #4a1831 !important;
+        border: 1px solid #ead0db;
         border-bottom-right-radius: 4px;
+      }
+
+      .gd-msg.you * {
+        color: #4a1831 !important;
       }
       .gd-msg.typing {
         color: var(--muted);
@@ -3648,6 +3654,7 @@ body[data-theme] .idea-card:focus-within{border-color:var(--pro-brand) !importan
 body[data-theme] .idea-card textarea{background:transparent !important;font-size:15px}
 body[data-theme] .idea-toolbar{background:var(--pro-surface-2) !important;border-top:1px solid var(--pro-line) !important;border-radius:0 0 10px 10px}
 body[data-theme] .cv{border-radius:7px !important;background:var(--pro-surface) !important;border-color:var(--pro-line-2) !important}
+body[data-theme] .cv.hit{background:var(--ok-bg) !important;border-color:var(--ok-line) !important;color:var(--ok) !important}
 body[data-theme] .intro::before,body[data-theme] .intro::after{display:none !important}
 .fw-list{list-style:none;margin:0;padding:0;display:grid;gap:0}
 .fw-list li{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--pro-line);align-items:baseline}
@@ -6139,10 +6146,15 @@ body.auth-required #app {
           }
           renderPanel();
         }
-        async function openServerSession(description) {
+        async function openServerSession(
+          description, confirmation = null
+        ) {
           const response = await apiFetch("/intake/sessions", {
             method: "POST",
-            body: JSON.stringify({ description }),
+            body: JSON.stringify({
+              description,
+              ...(confirmation ? { confirmation } : {})
+            }),
           });
           if (!response.ok) {
             let detail = "Could not start saved chat session";
@@ -10137,7 +10149,97 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           decision: "What will it decide or recommend, and who checks it?",
           action: "What can it do or send without approval?",
         };
+        let liveGatekeeperTimer = null;
+        let liveGatekeeperRevision = 0;
+
         function coverCheck() {
+          clearTimeout(liveGatekeeperTimer);
+          const revision = ++liveGatekeeperRevision;
+
+          if (definitionGate.currentPrompt && intro.value.trim() === definitionGate.currentPrompt &&
+              definitionGate.lastValidatedPrompt === definitionGate.currentPrompt) {
+            definitionRenderSemanticCoverage();
+            return;
+          }
+          if (definitionGate.original && intro.value.trim() !== definitionGate.currentPrompt) {
+            definitionResetForNewIdea();
+          }
+          if (gatekeeperApiEnabled()) {
+            const description = intro.value.trim();
+            const note = $("#coverNote");
+
+            $$(".cv").forEach(button =>
+              button.classList.remove("hit")
+            );
+
+            if (note) {
+              note.classList.remove("good");
+              note.textContent = description.length >= 15
+                ? "Checking your description..."
+                : "";
+            }
+
+            if (description.length < 15) return;
+
+            const epoch = gatekeeperCacheEpoch;
+
+            function isCurrent() {
+              return revision === liveGatekeeperRevision &&
+                intro.value.trim() === description &&
+                epoch === gatekeeperCacheEpoch &&
+                !definitionGate.active &&
+                !definitionGate.checking &&
+                !definitionGate.approved &&
+                !definitionGate.original;
+            }
+
+            liveGatekeeperTimer = setTimeout(async () => {
+              if (!isCurrent()) return;
+
+              try {
+                const result = await requestGatekeeperValidation(
+                  description, []
+                );
+
+                if (!isCurrent()) return;
+
+                const fieldMap = {
+                  data: "data",
+                  decision: "decisions",
+                  action: "actions"
+                };
+
+                $$(".cv").forEach(button => {
+                  const field = result.fields[
+                    fieldMap[button.dataset.cv]
+                  ];
+
+                  button.classList.toggle(
+                    "hit",
+                    field?.status === "complete"
+                  );
+                });
+
+                if (note) {
+                  note.classList.toggle("good", result.complete);
+                  note.textContent = result.complete
+                    ? "That covers it."
+                    : "Add the remaining details or continue for clarification.";
+                }
+              } catch (err) {
+                if (!isCurrent()) return;
+
+                if (note) {
+                  note.classList.remove("good");
+                  note.textContent =
+                    "Live check unavailable. Continue to validate.";
+                }
+              }
+            }, 1500);
+
+            return;
+          }
+
           const extracted = definitionExtract(intro.value);
           const prose = String(intro.value).replace(/(?:^|\n)\s*(?:It will use|It will recommend or decide|It can|Data used|Decisions made|Actions allowed)\s*[:\-–]?/gi, ' ');
           const hits = {
@@ -10154,7 +10256,7 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           const note = $('#coverNote');
           if (!note) return;
           note.classList.toggle('good', !miss && intro.value.trim().length > 0);
-          note.textContent = !intro.value.trim() ? '' : miss ? NEXT[miss] : 'That covers it.';
+          note.textContent = !intro.value.trim() ? '' : 'Preliminary check. Syra will confirm all three details on submission.';
         }
         function setDrawer(o) {
           const panel = $("#panelCol");
@@ -10300,10 +10402,11 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           };
           r.readAsText(f);
         };
-        /* Frontend-only use-case definition gatekeeper. No validation API calls.
-           Heuristic checks assist UI flow; they do not enforce server-side security. */
+        /* Semantic gatekeeper: local heuristics are visual guidance only.
+           The semantic API determines readiness; this is not risk approval. */
         const definitionGate = {
           original: "",
+          currentPrompt: "",
           answers: {},
           drafts: {},
           history: [],
@@ -10317,8 +10420,9 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           lastValidatedPrompt: "",
           lastGateMessage: null,
         };
-        // --- Optional API semantic gatekeeper (FEATURE_GATEKEEPER_ENABLED) ---
+        // --- Semantic gatekeeper API (required for validation) ---
         let gatekeeperResultCache = null;
+        let gatekeeperSignedState = null;
         let gatekeeperCacheEpoch = 0;
         const gatekeeperRequestsInFlight = new Map();
         function gatekeeperApiEnabled() {
@@ -10328,23 +10432,44 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           return JSON.stringify({ description, answers });
         }
         function isUsableGatekeeperResult(result) {
-          return !!result && result.validated === true &&
-            ["complete", "needs_clarification"].includes(result.status) &&
-            !!result.fields && ["data", "decisions", "actions"].every(
-              (key) => ["complete", "needs_clarification"].includes(
-                result.fields[key]?.status,
-              ),
-            );
+          if (!result || result.validated !== true || !result.fields ||
+              !["complete", "needs_clarification"].includes(result.status)) return false;
+          const fields = ["data", "decisions", "actions"].map(key => result.fields[key]);
+          if (!fields.every(field => field &&
+              ["complete", "needs_clarification"].includes(field.status) &&
+              (field.status === "complete" ? typeof field.value === "string" && field.value.trim() :
+                typeof field.question === "string" && field.question.trim()))) return false;
+          const complete = fields.every(field => field.status === "complete");
+          return result.complete === complete && result.status === (complete ? "complete" : "needs_clarification");
         }
         async function requestGatekeeperValidation(description, answers) {
           const key = gatekeeperValidationKey(description, answers);
           if (gatekeeperResultCache?.key === key) return gatekeeperResultCache.result;
           if (gatekeeperRequestsInFlight.has(key)) return gatekeeperRequestsInFlight.get(key);
           const epoch = gatekeeperCacheEpoch;
+
+          const requestBody = { description, answers };
+          const previous = gatekeeperSignedState;
+
+          if (
+            previous &&
+            previous.description === description &&
+            Array.isArray(answers) &&
+            answers.length > previous.answerCount &&
+            JSON.stringify(
+              answers.slice(0, previous.answerCount)
+            ) === previous.history
+          ) {
+            requestBody.previous_state = {
+              token: previous.token,
+              fields: previous.fields
+            };
+          }
+
           const pending = (async () => {
             const response = await apiFetch("/gatekeeper/validate", {
               method: "POST",
-              body: key,
+              body: JSON.stringify(requestBody),
             });
             if (!response.ok) throw new Error("Gatekeeper endpoint returned " + response.status);
             const result = await response.json();
@@ -10362,6 +10487,7 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
         }
         function clearGatekeeperResultCache() {
           gatekeeperResultCache = null;
+          gatekeeperSignedState = null;
           gatekeeperCacheEpoch++;
         }
         const definitionItems = [
@@ -10409,7 +10535,9 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           return answers;
         }
         function definitionResetForNewIdea() {
+          useCaseReview = null;
           definitionGate.original = "";
+          definitionGate.currentPrompt = "";
           definitionGate.answers = {};
           definitionGate.drafts = {};
           definitionGate.history = [];
@@ -10421,6 +10549,7 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           definitionGate.currentQuestion = "";
           definitionGate.lastValidatedPrompt = "";
           definitionGate.lastGateMessage = null;
+          gdInput.disabled = false;
           clearGatekeeperResultCache();
           // Discard outdated gatekeeper questions when replacing an idea.
           if (quickDialog.open) quickDialog.close();
@@ -10428,16 +10557,301 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           gdChipsRender();
         }
         function definitionMissing() {
-          return definitionItems.filter(item => !definitionHasAnswer(definitionGate.answers[item.key]));
+          return definitionItems.filter(item => definitionGate.statuses[item.key] !== "complete");
         }
+        function definitionRenderSemanticCoverage() {
+          $$(".cv").forEach(button => {
+            const item = definitionItems.find(entry => definitionCoverCv(entry.key) === button.dataset.cv);
+            button.classList.toggle("hit", !!item && definitionGate.statuses[item.key] === "complete");
+          });
+          const note = $("#coverNote");
+          if (note) {
+            note.classList.toggle("good", definitionGate.approved);
+            note.textContent = definitionGate.approved ? "That covers it." : definitionGate.currentQuestion;
+          }
+        }
+
+        let useCaseReview = null;
+
+        function definitionReviewCurrent(review) {
+          return useCaseReview === review &&
+            review.epoch === gatekeeperCacheEpoch &&
+            definitionGate.original === review.original &&
+            intro.value.trim() === review.prompt;
+        }
+
+        function definitionShowReview(review) {
+          if (!definitionReviewCurrent(review)) return;
+
+          if (!quickDialog.open) openQuickAira();
+
+          if (!review.card?.isConnected) {
+            review.card = gdAdd("aira", "");
+            review.card.classList.add("gate-card");
+          }
+
+          const card = review.card;
+          card.replaceChildren();
+
+          const heading = document.createElement("div");
+          heading.className = "gate-approved";
+          heading.textContent = "Your idea is ready!";
+
+          const details = document.createElement("div");
+          details.className = "gate-intro";
+          details.textContent =
+            "Review your consolidated AI use case before continuing.";
+
+          card.append(heading, details);
+
+          if (review.pending) {
+            const loading = document.createElement("div");
+            loading.className = "gate-intro";
+            loading.textContent = review.draft
+              ? "Checking your updated description?"
+              : "Preparing your use case description?";
+            card.append(loading);
+
+          } else if (!review.draft) {
+            const error = document.createElement("div");
+            error.className = "gate-intro";
+            error.textContent =
+              review.error ||
+              "Unable to prepare the description. Your answers are safe.";
+
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "btn primary gate-continue";
+            retry.textContent = "Retry";
+            retry.onclick = () => definitionGenerateReview(review);
+
+            card.append(error, retry);
+
+          } else {
+            const label = document.createElement("div");
+            label.textContent = "AI Use Case Description";
+            label.style.fontWeight = "600";
+            label.style.marginTop = "12px";
+            card.append(label);
+
+            const paragraph = document.createElement(
+              review.editing ? "textarea" : "div"
+            );
+
+            Object.assign(paragraph.style, {
+              width: "100%",
+              boxSizing: "border-box",
+              padding: "12px",
+              border: "1px solid rgba(128,128,128,.25)",
+              borderRadius: "10px",
+              marginTop: "8px",
+              marginBottom: "12px",
+              lineHeight: "1.6",
+              whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere"
+            });
+
+            if (review.editing) {
+              paragraph.value = review.draft;
+              paragraph.rows = 6;
+              paragraph.maxLength = 8000;
+              paragraph.oninput = () => {
+                review.draft = paragraph.value;
+              };
+            } else {
+              paragraph.textContent = review.draft;
+            }
+
+            card.append(paragraph);
+
+            if (review.error) {
+              const warning = document.createElement("div");
+              warning.className = "gate-intro";
+              warning.textContent = review.error;
+              card.append(warning);
+            }
+
+            const confirm = document.createElement("button");
+            confirm.type = "button";
+            confirm.className = "btn primary gate-continue";
+            confirm.textContent = "Confirm & Continue";
+            confirm.onclick = () => definitionConfirmReview(review);
+
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.className = "btn gate-continue";
+            edit.textContent = review.editing
+              ? "Save edits"
+              : "Edit Description";
+
+            edit.onclick = () => {
+              if (!definitionReviewCurrent(review)) return;
+              review.editing = !review.editing;
+              definitionShowReview(review);
+            };
+
+            card.append(confirm, edit);
+          }
+
+          gdLog.scrollTop = gdLog.scrollHeight;
+        }
+
+
+        async function definitionGenerateReview(review) {
+          if (!definitionReviewCurrent(review) ||
+              review.pending) return;
+
+          review.pending = true;
+          review.error = "";
+          definitionShowReview(review);
+
+          try {
+            const body = {
+              description: review.original,
+              answers: review.history
+            };
+
+            if (review.token) {
+              body.previous_state = {
+                token: review.token,
+                fields: review.fields
+              };
+            }
+
+            const response = await apiFetch(
+              "/gatekeeper/consolidate",
+              {
+                method: "POST",
+                body: JSON.stringify(body)
+              }
+            );
+
+            if (!response.ok) {
+              throw new Error("Description generation failed");
+            }
+
+            const result = await response.json();
+
+            if (!definitionReviewCurrent(review)) return;
+
+            const paragraph = String(
+              result.description || ""
+            ).trim();
+
+            if (paragraph.length < 15 ||
+                paragraph.length > 8000) {
+              throw new Error("Invalid description");
+            }
+
+            review.draft = paragraph;
+            review.generated = paragraph;
+
+          } catch (error) {
+            if (!definitionReviewCurrent(review)) return;
+
+            review.error =
+              "I couldn't prepare your description. " +
+              "Your original idea and answers are still saved. " +
+              "Please retry.";
+
+          } finally {
+            review.pending = false;
+
+            if (definitionReviewCurrent(review)) {
+              definitionShowReview(review);
+            }
+          }
+        }
+
+
+        async function definitionConfirmReview(review) {
+          if (!definitionReviewCurrent(review) ||
+              review.pending || review.confirmed) return;
+
+          const paragraph = review.draft.trim();
+
+          if (paragraph.length < 15 ||
+              paragraph.length > 8000) {
+            review.error =
+              "Enter a description between 15 and 8000 characters.";
+            review.editing = true;
+            definitionShowReview(review);
+            return;
+          }
+
+          // Revalidate only if the user changes the generated paragraph.
+          if (paragraph !== review.generated) {
+
+            review.pending = true;
+            review.error = "";
+            definitionShowReview(review);
+
+            try {
+              const result = await requestGatekeeperValidation(
+                paragraph, []
+              );
+
+              if (!definitionReviewCurrent(review)) return;
+
+              if (
+                result.validated !== true ||
+                result.status !== "complete" ||
+                result.complete !== true ||
+                !["data", "decisions", "actions"].every(
+                  key => result.fields?.[key]?.status === "complete"
+                )
+              ) {
+                throw new Error(
+                  "The edited description requires clarification."
+                );
+              }
+
+            } catch (error) {
+              if (!definitionReviewCurrent(review)) return;
+
+              review.error =
+                "Please ensure the updated description includes " +
+                "data, decisions and actions, then try again. " +
+                "Your original answers are retained.";
+
+              review.editing = true;
+              return;
+
+            } finally {
+              review.pending = false;
+
+              if (definitionReviewCurrent(review)) {
+                definitionShowReview(review);
+              }
+            }
+          }
+
+          if (!definitionReviewCurrent(review)) return;
+
+          review.confirmed = true;
+          review.prompt = paragraph;
+
+          // Preserve original and clarification history.
+          intro.value = paragraph;
+          definitionGate.currentPrompt = paragraph;
+          definitionGate.lastValidatedPrompt = paragraph;
+          definitionGate.approved = true;
+
+          definitionRenderSemanticCoverage();
+
+          if (quickDialog.open) quickDialog.close();
+
+          go.disabled = false;
+          go.click();
+        }
+
         function definitionSyncPrompt() {
-          // Keep the user's original wording and update only gatekeeper answers.
-          const additions = definitionItems
-            .filter(item => String(definitionGate.drafts[item.key] || "").trim())
-            .map(item => item.label + ": " + definitionGate.drafts[item.key]);
-          intro.value = definitionGate.original + (additions.length ? "\n\n" + additions.join("\n") : "");
+          // Preserve every answer with the exact question needed to interpret it.
+          const additions = definitionGate.history.map(({question, answer}) =>
+            "Question: " + question + "\nAnswer: " + answer);
+          intro.value = definitionGate.original + (additions.length ? "\n\nClarifications:\n" + additions.join("\n\n") : "");
+          definitionGate.currentPrompt = intro.value.trim();
           go.disabled = intro.value.trim().length < 15;
-          coverCheck();
         }
         function definitionGateMessage(missing, question) {
           // A single friendly progress card is updated in place as answers arrive.
@@ -10466,7 +10880,7 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           const progress = document.createElement("div");
           progress.className = "gate-progress";
           for (const item of definitionItems) {
-            const done = definitionHasAnswer(definitionGate.answers[item.key]);
+            const done = definitionGate.statuses[item.key] === "complete";
             const current = !done && item.key === missing[0]?.key;
             const row = document.createElement("div");
             row.className = "gate-progress-row" + (done ? " done" : current ? " current" : "");
@@ -10482,10 +10896,10 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           const questionBox = document.createElement("div");
           questionBox.className = "gate-question";
           const ask = document.createElement("strong");
-          ask.textContent = next ? (next.key === "data" ? "First, what data will your AI use?" : next.key === "decisions" ? "Next, what will your AI recommend or decide?" : "Finally, what actions can your AI perform?") : "";
+          ask.textContent = next ? String(question || next.question) : "";
           const hint = document.createElement("span");
           hint.className = "gate-example";
-          hint.textContent = next ? examples[next.key] : "";
+          hint.textContent = next && !question ? examples[next.key] : "";
           questionBox.append(ask, hint);
           message.append(heading, introText, progress, questionBox);
           gdLog.scrollTop = gdLog.scrollHeight;
@@ -10496,17 +10910,32 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           definitionGate.approved = false;
           gdInput.disabled = true;
           const original = definitionGate.original;
+          const epoch = gatekeeperCacheEpoch;
           const currentPrompt = intro.value.trim();
           const history = definitionGate.history.map(
             ({ question, answer }) => ({ question, answer }),
           );
           try {
             const result = await requestGatekeeperValidation(original, history);
-            if (definitionGate.original !== original || intro.value.trim() !== currentPrompt) {
-              definitionGate.approved = false;
-              definitionGate.active = true;
+            if (epoch !== gatekeeperCacheEpoch || definitionGate.original !== original || intro.value.trim() !== currentPrompt) {
               return false;
             }
+            if (
+              result.validated === true &&
+              typeof result.validationState === "string" &&
+              result.validationState.length > 0
+            ) {
+              gatekeeperSignedState = {
+                token: result.validationState,
+                fields: JSON.parse(JSON.stringify(result.fields)),
+                description: original,
+                answerCount: history.length,
+                history: JSON.stringify(history)
+              };
+            } else {
+              gatekeeperSignedState = null;
+            }
+
             definitionGate.failed = false;
             gdInput.disabled = false;
             for (const item of definitionItems) {
@@ -10515,17 +10944,14 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
               if (field.status === "complete") definitionGate.answers[item.key] = field.value;
               else delete definitionGate.answers[item.key];
             }
-            // Add-details pills are the source of truth for opening Syra.
-            coverCheck();
-            definitionAlignAnswersToCover();
             const missing = definitionMissing();
             definitionGate.lastValidatedPrompt = currentPrompt;
             definitionGate.currentQuestion = missing.length
-              ? String(result.nextQuestion || result.fields[missing[0].key]?.question || missing[0].question)
+              ? String(result.fields[missing[0].key].question)
               : "";
-            definitionGate.approved =
-              missing.length === 0 &&
-              (result.status === "complete" || result.complete === true || definitionCoverAllChecked());
+            definitionGate.approved = result.validated === true &&
+              result.status === "complete" && result.complete === true && missing.length === 0;
+            definitionRenderSemanticCoverage();
             if (definitionGate.approved) {
               definitionGate.active = false;
               definitionGate.pending = null;
@@ -10533,13 +10959,53 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
               if (definitionGate.lastGateMessage?.isConnected) definitionGate.lastGateMessage.remove();
               definitionGate.lastGateMessage = null;
               gdChips.textContent = "";
+              if (definitionGate.history.length) {
+                useCaseReview = {
+                  original,
+                  history: JSON.parse(JSON.stringify(history)),
+                  fields: JSON.parse(JSON.stringify(result.fields)),
+                  token: result.validationState || null,
+                  epoch,
+                  prompt: currentPrompt,
+                  draft: "",
+                  generated: "",
+                  error: "",
+                  pending: false,
+                  editing: false,
+                  confirmed: false,
+                  card: null
+                };
+
+                const consolidated =
+                  typeof result.consolidated_description === "string"
+                    ? result.consolidated_description.trim()
+                    : "";
+
+                if (
+                  consolidated.length >= 15 &&
+                  consolidated.length <= 8000
+                ) {
+                  useCaseReview.draft = consolidated;
+                  useCaseReview.generated = consolidated;
+
+                  definitionShowReview(useCaseReview);
+
+                } else {
+                  // Compatibility and generation fallback.
+                  await definitionGenerateReview(useCaseReview);
+                }
+
+                // Wait for explicit user confirmation.
+                return false;
+              }
+
               if (definitionGate.history.length || quickDialog.open) {
                 if (!quickDialog.open) openQuickAira();
                 const approvedCard = gdAdd("aira", "");
                 approvedCard.classList.add("gate-card");
                 const heading = document.createElement("div");
                 heading.className = "gate-approved";
-                heading.textContent = "✓ Your idea is ready!";
+                heading.textContent = "Your idea is ready!";
                 const details = document.createElement("div");
                 details.className = "gate-intro";
                 details.textContent = "Syra confirmed your data, decisions, and actions. You can continue.";
@@ -10563,71 +11029,59 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
             return false;
           } catch (err) {
             gdInput.disabled = false;
-            definitionGate.failed = true;
             throw err;
           } finally {
             definitionGate.checking = false;
           }
         }
         async function definitionValidate() {
-          // Prefer server semantic analysis when enabled; fall back to local heuristics.
-          if (gatekeeperApiEnabled()) {
-            try {
-              return await definitionValidateApi();
-            } catch (err) {
-              console.warn("Gatekeeper API unavailable; using local checks:", err);
-            }
-          }
-          return definitionValidateLocal();
-        }
-        async function definitionValidateLocal() {
           if (definitionGate.checking) return false;
-          definitionGate.checking = true;
+          const epoch = gatekeeperCacheEpoch;
+          const prompt = intro.value.trim();
           try {
-            coverCheck();
-            definitionAlignAnswersToCover();
-            const missing = definitionMissing();
-            definitionGate.approved = missing.length === 0;
-            if (definitionGate.approved) {
-              definitionGate.active = false;
-              definitionGate.pending = null;
-              definitionGate.lastValidatedPrompt = intro.value.trim();
-              // Remove any obsolete incomplete card before showing success.
-              if (definitionGate.lastGateMessage?.isConnected) {
-                definitionGate.lastGateMessage.remove();
-              }
-              definitionGate.lastGateMessage = null;
-              gdChips.textContent = "";
-              // Only show the ready card if Syra was already assisting; otherwise proceed quietly.
-              if (definitionGate.history.length || quickDialog.open) {
-                const approvedCard = gdAdd("aira", "");
-                approvedCard.classList.add("gate-card");
-                const heading = document.createElement("div");
-                heading.className = "gate-approved";
-                heading.textContent = "✓ Your idea is ready!";
-                const details = document.createElement("div");
-                details.className = "gate-intro";
-                details.textContent = "All three details are covered. You can continue.";
-                const continueButton = document.createElement("button");
-                continueButton.type = "button";
-                continueButton.className = "btn primary gate-continue";
-                continueButton.textContent = "Continue";
-                continueButton.onclick = () => { quickDialog.close(); go.click(); };
-                approvedCard.append(heading, details, continueButton);
-                gdLog.scrollTop = gdLog.scrollHeight;
-              }
-              return true;
-            }
-            definitionGate.pending = missing[0].key;
+            if (!gatekeeperApiEnabled()) throw new Error("Semantic validation is unavailable");
+            return await definitionValidateApi();
+          } catch (err) {
+            if (epoch !== gatekeeperCacheEpoch || intro.value.trim() !== prompt) return false;
+            console.warn("Semantic gatekeeper unavailable", err);
+            definitionGate.approved = false;
+            definitionGate.failed = true;
             definitionGate.active = true;
             if (!quickDialog.open) openQuickAira();
-            definitionGateMessage(missing, missing[0].question);
-            gdChips.textContent = ""; // Guide shortcuts are unrelated to clarification.
-            gdInput.placeholder = "Provide the missing detail…";
-            gdInput.focus();
+            gdInput.disabled = false;
+            gdInput.placeholder = "Add more detail or press Retry...";
+            gdChips.textContent = "";
+            if (definitionGate.lastGateMessage?.isConnected) definitionGate.lastGateMessage.remove();
+            const message = gdAdd("aira", "");
+            definitionGate.lastGateMessage = message;
+            message.classList.add("gate-card");
+            const details = document.createElement("div");
+            details.className = "gate-intro";
+            details.textContent = "I'm having trouble checking your description right now. Everything you've entered is still here. Please try again.";
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "btn primary gate-continue";
+            retry.textContent = "Retry";
+            retry.onclick = async () => {
+              if (definitionGate.checking) return;
+              retry.disabled = true;
+              try {
+                if (await definitionValidate()) {
+                  if (quickDialog.open) quickDialog.close();
+                  go.click();
+                }
+              } finally {
+                if (retry.isConnected) retry.disabled = false;
+                if (!definitionGate.checking) {
+                  gdInput.disabled = false;
+                }
+              }
+            };
+            message.append(details, retry);
+            gdLog.scrollTop = gdLog.scrollHeight;
             return false;
           } finally {
-            definitionGate.checking = false;
+            if (!definitionGate.checking) gdInput.disabled = false;
           }
         }
         function definitionCoverCv(key) {
@@ -10654,76 +11108,49 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
           }
         }
         async function definitionBegin() {
-          definitionGate.original = intro.value.trim();
-          coverCheck();
-          // Seed from the prompt, then force unchecked pills to count as missing.
-          definitionGate.answers = definitionAnswersFromPrompt(definitionGate.original);
-          definitionAlignAnswersToCover();
-          definitionGate.drafts = {};
-          definitionGate.history = [];
-          definitionGate.statuses = {};
-          definitionGate.approved = false;
-          definitionGate.failed = false;
-          definitionGate.currentQuestion = "";
-          definitionGate.lastGateMessage = null;
-          clearGatekeeperResultCache();
-          // Start a fresh clarification conversation, never reuse stale messages.
-          if (gdLog.children.length) gdLog.replaceChildren();
-          gdChips.textContent = "";
-          // Skip Syra only when all three Add-details pills are checked.
-          if (definitionCoverAllChecked()) {
-            definitionGate.approved = true;
-            definitionGate.active = false;
-            definitionGate.pending = null;
-            definitionGate.lastValidatedPrompt = intro.value.trim();
-            if (quickDialog.open) quickDialog.close();
-            return true;
+          if (definitionGate.checking) return false;
+          // Resume an unchanged draft rather than losing its clarification history.
+          if (definitionGate.original && definitionGate.currentPrompt === intro.value.trim()) {
+            return await definitionValidate();
           }
-          // At least one pill missing — open Syra to assist right away (don't wait on API).
-          definitionGate.active = true;
-          const earlyMissing = definitionMissing();
-          definitionGate.pending = earlyMissing[0].key;
-          if (!quickDialog.open) openQuickAira();
-          definitionGateMessage(earlyMissing, earlyMissing[0].question);
-          gdInput.placeholder = "Provide the missing detail…";
-          gdInput.focus();
-          return definitionValidate();
+          definitionResetForNewIdea();
+          definitionGate.original = intro.value.trim();
+          definitionGate.currentPrompt = definitionGate.original;
+          gdInput.disabled = false;
+          gdChips.textContent = "";
+          return await definitionValidate();
         }
         async function definitionReceive(text) {
           if (definitionGate.checking) return;
           const item = definitionItems.find(entry => entry.key === definitionGate.pending);
-          if (!item) {
-            await definitionValidate();
-            return;
-          }
+          if (!item && !definitionGate.failed) return;
           const response = String(text || "").trim();
-          if (!response) {
-            definitionGateMessage([item], item.question);
-            return;
-          }
+          if (!response) return;
           gdAdd("you", response);
-          // Validate the response for the requested requirement before advancing.
-          if (!GATE_CHECKS[item.key](response) && !sxCovers(item.key, response)) {
-            gdAdd('aira', item.key === 'decisions'
-              ? 'Please describe what the AI will determine and the specific target (for example, high-priority complaints).'
-              : item.key === 'data'
-                ? 'Please name the information or source the AI will use (for example, customer records or support tickets).'
-                : 'Please describe the output or action the AI is allowed to perform (for example, draft a report or send an alert).');
-            gdInput.focus();
-            return;
-          }
-          definitionGate.answers[item.key] = response;
-          definitionGate.drafts[item.key] = response;
           definitionGate.history.push({
-            question: definitionGate.currentQuestion || item.question,
+            question: definitionGate.currentQuestion ||
+              item?.question ||
+              "Additional use case clarification",
             answer: response,
           });
           definitionGate.lastGateMessage = null;
           definitionSyncPrompt();
-          await definitionValidate();
+          if (await definitionValidate()) {
+            if (quickDialog.open) quickDialog.close();
+            go.click();
+          }
         }
         go.onclick = async () => {
           if (definitionGate.checking) return;
+
+          if (
+            useCaseReview &&
+            definitionReviewCurrent(useCaseReview) &&
+            !useCaseReview.confirmed
+          ) {
+            definitionShowReview(useCaseReview);
+            return;
+          }
           if (definitionGate.approved && definitionGate.lastValidatedPrompt !== intro.value.trim()) {
             definitionGate.approved = false;
           }
@@ -10734,6 +11161,16 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
             // Incomplete ideas still use the mini-chat Continue button later.
           }
           S.text = intro.value.trim();
+
+          const gatekeeperConfirmation =
+            useCaseReview?.confirmed &&
+            useCaseReview.prompt === S.text
+              ? {
+                  original_description: useCaseReview.original,
+                  clarifications: useCaseReview.history
+                }
+              : null;
+
           go.disabled = true;
           try {
             setAira("thinking", "Thinking through your idea…");
@@ -10760,7 +11197,9 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
             try {
               if (CFG.apiBase) {
                 await ensureAuth();
-                const view = await openServerSession(S.text);
+                const view = await openServerSession(
+                  S.text, gatekeeperConfirmation
+                );
                 usedServer = true;
                 LAST_EXTRACTOR = view.extractor || "llm";
                 applyServerSession(view);
@@ -10785,6 +11224,16 @@ Reply with JSON only: {"option": "<exact label or null>", "unsure": true|false, 
               bubble("user", esc(S.text));
               renderPanel();
               await infer();
+
+              if (gatekeeperConfirmation) {
+                Object.assign(st("summary"), {
+                  value: S.text,
+                  status: "confirmed",
+                  src: "description",
+                  why: "Description confirmed by the user"
+                });
+              }
+
               renderPanel();
             }
             return step();
@@ -11149,9 +11598,9 @@ ${q}`;
             [
               "Your risk tier decides who signs off:",
               "- Tier 1 (low): you review it yourself",
-              "- Tier 2 (medium): line manager",
-              "- Tier 3 (high): head of department",
-              "- Tier 4 (critical): C-suite",
+              "- Tier 2 (medium): Head of Department (L5)",
+              "- Tier 3 (high): Functional Head (L6)",
+              "- Tier 4 (critical): Executive AI Council / CXOs",
             ],
             "approvals",
           ],
@@ -11611,13 +12060,39 @@ ${q}`;
             gdReduced ? 0 : 400,
           );
         }
-        document.getElementById("gdForm").addEventListener("submit", (e) => {
+        document.getElementById("gdForm").addEventListener("submit", async (e) => {
           e.preventDefault();
-          const v = gdInput.value;
-          gdInput.value = "";
-          if (definitionGate.active) definitionReceive(v);
-          else gdAsk(v);
-          gdInput.focus();
+
+          const v = gdInput.value.trim();
+
+          if (!v) return;
+          if (definitionGate.checking) return;
+
+          if (definitionGate.active) {
+            const previousLength = definitionGate.history.length;
+
+            try {
+              await definitionReceive(v);
+
+              if (
+                definitionGate.history.length > previousLength &&
+                gdInput.value.trim() === v
+              ) {
+                gdInput.value = "";
+              }
+            } catch (err) {
+              console.warn("Clarification submission failed");
+            } finally {
+              if (!definitionGate.checking) {
+                gdInput.disabled = false;
+                if (quickDialog.open) gdInput.focus();
+              }
+            }
+          } else {
+            gdInput.value = "";
+            gdAsk(v);
+            gdInput.focus();
+          }
         });
         function openQuickAira() {
           const dialog = document.getElementById("airaQuick");
@@ -11964,16 +12439,7 @@ ${q}`;
         }
         function ragAnswerHtml(turn) {
           const text = String((turn && turn.text) || "").trim();
-          const meta = (turn && turn.meta) || {};
-          const sources = Array.isArray(meta.sources) ? meta.sources : [];
-          let html = `<div class="syra-ans">${esc(text).replace(/\n/g, "<br>")}</div>`;
-          if (meta.knowledgeAnswer && sources.length) {
-            html += `<div class="rag-sources"><b>From approved knowledge base</b><ul>` +
-              sources.slice(0, 5).map((s) =>
-                `<li>${esc(s.document || s.id || "source")}${s.location ? " — " + esc(s.location) : ""}</li>`
-              ).join("") + `</ul></div>`;
-          }
-          return html;
+          return `<div class="syra-ans">${esc(text).replace(/\n/g, "<br>")}</div>`;
         }
         async function showServerKnowledgeAnswer(view) {
           const turn = lastAssistantTurn(view);

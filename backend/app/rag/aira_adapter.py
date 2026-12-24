@@ -4,11 +4,15 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import threading
 from pathlib import Path
 
 from app.config import Settings
 
 log = logging.getLogger(__name__)
+
+_adapter_lock = threading.RLock()
+_active_config = None
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 _AIRA_ROOT = _PROJECT_ROOT / "aira_rag"
@@ -22,7 +26,7 @@ def _ensure_import_path() -> None:
         sys.path.insert(0, root)
 
 
-def _sync_env(settings: Settings) -> None:
+def _sync_env(settings: Settings) -> tuple:
     """Push SYRA settings into the env vars aira_rag.config reads."""
     index = Path(getattr(settings, "rag_aira_index_path", "") or _DEFAULT_INDEX)
     if not index.is_absolute():
@@ -50,21 +54,56 @@ def _sync_env(settings: Settings) -> None:
     for key, value in mapping.items():
         os.environ[key] = value
 
+    return tuple(sorted(mapping.items()))
+
+
+def preload_aira(settings: Settings) -> None:
+    """Initialize reusable RAG resources before serving requests."""
+    global _active_config
+
+    with _adapter_lock:
+        _ensure_import_path()
+        config_key = _sync_env(settings)
+
+        import aira_rag.config as aira_config
+        import aira_rag.service as aira_service
+
+        aira_config._dotenv_loaded = True
+
+        if _active_config != config_key:
+            aira_service.reset()
+            _active_config = config_key
+
+        aira_service.get_retriever()
+        log.info("AIRA RAG preload completed successfully.")
+
 
 def answer_with_aira(question: str, settings: Settings) -> dict:
-    """Return the SYRA intake shape: answer, sources, grounded (+ aira extras)."""
-    _ensure_import_path()
-    _sync_env(settings)
+    """Reuse RAG resources while isolating configuration changes."""
+    global _active_config
 
-    # Avoid aira_rag picking up a stale .env after we set process env.
-    import aira_rag.config as aira_config
-    import aira_rag.service as aira_service
+    with _adapter_lock:
+        _ensure_import_path()
+        config_key = _sync_env(settings)
 
-    aira_config._dotenv_loaded = True  # noqa: SLF001 — skip second .env pass
-    aira_service.reset()
+        import aira_rag.config as aira_config
+        import aira_rag.service as aira_service
 
-    result = aira_service.answer_question(question, use_cache=True, with_passages=False)
+        aira_config._dotenv_loaded = True
+
+        if _active_config != config_key:
+            aira_service.reset()
+            _active_config = config_key
+            log.info("AIRA RAG resources initialized or refreshed.")
+
+        result = aira_service.answer_question(
+            question,
+            use_cache=False,
+            with_passages=False
+        )
+
     sources = result.get("sources") or []
+
     return {
         "answer": result.get("answer") or "",
         "sources": sources,

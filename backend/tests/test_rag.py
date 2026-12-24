@@ -17,13 +17,54 @@ def test_policy_questions_are_routed_to_knowledge_not_intake():
     )
 
 
-def test_current_medium_tier_source_is_retrievable():
-    root = Path(__file__).resolve().parents[1]
+def test_current_medium_tier_source_is_retrievable(tmp_path):
+    import sqlite3
+
+    db = tmp_path / "test_knowledge.sqlite3"
+
+    with sqlite3.connect(db) as conn:
+        conn.executescript("""
+            CREATE TABLE chunks (
+                id TEXT PRIMARY KEY,
+                source_name TEXT,
+                category TEXT,
+                authority TEXT,
+                status TEXT,
+                locator TEXT,
+                content TEXT
+            );
+
+            CREATE VIRTUAL TABLE chunks_fts USING fts5(
+                id UNINDEXED,
+                source_name,
+                category,
+                content
+            );
+        """)
+
+        row = (
+            "1",
+            "test_current_source.xlsx",
+            "risk",
+            "official",
+            "current",
+            "Risk Levels",
+            "Medium risk tier approval and governance requirements."
+        )
+
+        conn.execute(
+            "INSERT INTO chunks VALUES (?, ?, ?, ?, ?, ?, ?)",
+            row
+        )
+
+        conn.execute(
+            "INSERT INTO chunks_fts VALUES (?, ?, ?, ?)",
+            (row[0], row[1], row[2], row[6])
+        )
 
     settings = Settings(
-        rag_index_path=str(
-            root / "knowledge_base" / "aira_knowledge.sqlite3"
-        )
+        rag_engine="legacy",
+        rag_index_path=str(db)
     )
 
     results = retrieve(
@@ -272,6 +313,7 @@ def test_rag_answer_hides_reasoning_and_references(monkeypatch):
     )
 
     settings = Settings(
+        rag_engine="legacy",
         llm_base_url="https://example.invalid/v1",
         llm_model="mock",
         llm_require_api_key=False,

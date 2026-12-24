@@ -210,9 +210,62 @@ class Retriever:
         return [int(self.ids[i]) for i in top], {int(self.ids[i]): float(sims[i]) for i in top}
 
     # ------------------------------------------------------------ main entry
+    @staticmethod
+    def normalize_query(question: str) -> str:
+        """Normalize governance terminology for retrieval only."""
+        q = re.sub(r"\s+", " ", question).strip()
+
+        replacements = (
+            (r"\bwho is responsible for signing off on\b",
+             "who approves"),
+            (r"\bwho is responsible for approving\b",
+             "who approves"),
+            (r"\bwho needs to sign off on\b",
+             "who approves"),
+            (r"\bsigning off\b", "approval"),
+            (r"\bsigns off\b", "approves"),
+            (r"\bsign[- ]off\b", "approval"),
+            (r"\bclassified as\b", ""),
+            (r"\bcategorised as\b", ""),
+            (r"\bcategorized as\b", ""),
+            (r"\bunder the current methodology\b", ""),
+        )
+
+        for pattern, replacement in replacements:
+            q = re.sub(pattern, replacement, q, flags=re.I)
+
+        # Expand severity terminology only where the query
+        # does not already contain an explicit tier number.
+        if not re.search(r"\btier\s*\d+\b", q, re.I):
+            tiers = {
+                "low": 1,
+                "medium": 2,
+                "high": 3,
+                "critical": 4,
+            }
+
+            severities = [
+                name for name in tiers
+                if re.search(rf"\b{name}\s+risk\b", q, re.I)
+            ]
+
+            if len(severities) == 1:
+                severity = severities[0]
+                tier = tiers[severity]
+
+                q = re.sub(
+                    rf"\b{severity}\s+risk\b",
+                    f"Tier {tier} {severity} risk",
+                    q,
+                    flags=re.I
+                )
+
+        return re.sub(r"\s+", " ", q).strip()
+
+
     def search(self, question: str, mode: str = "hybrid") -> Retrieval:
         cfg = self.cfg
-        q = re.sub(r"\s+", " ", question).strip()[:1000]
+        q = self.normalize_query(question)[:1000]
         terms = self.terms(q)
         b_list = self.bm25(q, cfg.bm25_candidates) if mode in ("hybrid", "bm25") else []
         v_list, cos = self.vector(q, cfg.vec_candidates) if mode in ("hybrid", "vector") else ([], {})
